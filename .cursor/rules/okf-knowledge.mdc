@@ -1,0 +1,14 @@
+---
+description: OKF knowledge standard for ProjectManagment
+alwaysApply: true
+---
+
+# OKF Knowledge Standard
+
+- Before project work, read `AGENTS.md` and `knowledge/index.md`.
+- Open only the OKF concept files relevant to the current task.
+- Use `AGENT.md` and `KNOWN_ISSUES.md` as detailed legacy memory when needed.
+- After changes to code, architecture, API, data model, UI, or decisions, update the related file in `knowledge/`.
+- When fixing or discovering a bug, update `KNOWN_ISSUES.md` with root cause and lesson.
+- Never write raw secrets, tokens, passwords, keys, cookies, or `.env` contents.
+- For credentials, use only `sensitivity: secret-ref`.
