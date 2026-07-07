@@ -1,33 +1,17 @@
-import { useState, useEffect, useCallback } from 'react';
-import { api, ApiError } from '../api/client.js';
+import { useCallback } from 'react';
+import { api } from '../api/client.js';
+import { useApiQuery } from './useApiQuery.js';
 
 export function useToday() {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const fetcher = useCallback(async () => api.getToday(), []);
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const d = await api.getToday();
-      setData(d);
-    } catch (err) {
-      setError(err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
+  const { data, loading, error, refresh } = useApiQuery(fetcher, []);
 
   return {
     current: data?.current ?? null,
     tasks: data?.tasks ?? [],
     loading,
-    error: error instanceof ApiError ? error : null,
+    error,
     refresh,
   };
 }

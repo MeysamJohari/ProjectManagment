@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import matter from 'gray-matter';
 import path from 'node:path';
-import { resolveDataPath, toRelPath, ensureDir } from './paths.js';
+import { resolveDataPath, toRelPath, ensureDirAsync } from './paths.js';
 
 const NOW = () => new Date().toISOString();
 
@@ -15,7 +15,6 @@ function extractLogSection(body) {
 
 /** Merge edited body with the preserved Log section from the existing file. */
 function mergeBodyPreservingLog(newBody, existingBody) {
-  // Client sent an explicit Log section — use as-is (user may have edited/deleted lines).
   if (/^##\s+Log\b/m.test(newBody ?? '')) {
     return (newBody ?? '').trimEnd();
   }
@@ -24,6 +23,21 @@ function mergeBodyPreservingLog(newBody, existingBody) {
   if (!logSection) return trimmed;
   if (!trimmed) return logSection;
   return `${trimmed}\n\n${logSection}`;
+}
+
+/** Append raw log lines to a body string (creates ## Log if absent). */
+function appendLinesToContent(content, lineArr) {
+  const stamp = NOW();
+  const newLines = lineArr.map((l) => `- ${stamp} | ${l}`).join('\n');
+  let result = content || '';
+
+  if (/^##\s+Log\b/m.test(result)) {
+    result = result.replace(/(^##\s+Log\b[^\n]*\n)/m, `$1${newLines}\n`);
+  } else {
+    const sep = result.trimEnd().length ? '\n\n' : '';
+    result = `${result.trimEnd()}${sep}## Log\n${newLines}\n`;
+  }
+  return result;
 }
 
 /** Read & parse a Markdown file. Returns { path, frontmatter, body } or null if missing. */
@@ -40,41 +54,68 @@ export async function readItem(relPath) {
   };
 }
 
-/**
- * Write (create or update) a Markdown file.
- * - Merges given frontmatter over the existing one (shallow).
- * - Replaces body wholesale.
- * - Touches updated_at.
- * NOTE: callers must enforce the `is_current` rule and Log appends themselves;
- * this function is a low-level writer.
- */
-export async function writeItem(relPath, frontmatter = {}, body = undefined) {
-  const abs = resolveDataPath(relPath);
-  ensureDir(path.dirname(abs));
-
-  let existingData = {};
-  let existingBody = '';
-  if (existsSync(abs)) {
-    const parsed = matter(await fs.readFile(abs, 'utf8'));
-    existingData = parsed.data || {};
-    existingBody = parsed.content || '';
+async function readExisting(abs) {
+  if (!existsSync(abs)) {
+    return { data: {}, content: '' };
   }
+  const parsed = matter(await fs.readFile(abs, 'utf8'));
+  return { data: parsed.data || {}, content: parsed.content || '' };
+}
 
+function buildMergedFrontmatter(existingData, frontmatter) {
   const merged = {
     ...existingData,
     ...frontmatter,
     updated_at: NOW(),
   };
-  // For brand-new files give them a created_at.
   if (!existingData.created_at && !merged.created_at) {
     merged.created_at = NOW();
   }
+  return merged;
+}
 
+function toItem(abs, merged, body) {
+  return { path: toRelPath(abs), frontmatter: merged, body: body || '' };
+}
+
+/**
+ * Write (create or update) a Markdown file.
+ * - Merges given frontmatter over the existing one (shallow).
+ * - Replaces body wholesale.
+ * - Touches updated_at.
+ */
+export async function writeItem(relPath, frontmatter = {}, body = undefined) {
+  const abs = resolveDataPath(relPath);
+  await ensureDirAsync(path.dirname(abs));
+
+  const { data: existingData, content: existingBody } = await readExisting(abs);
+  const merged = buildMergedFrontmatter(existingData, frontmatter);
   const finalBody =
     body !== undefined ? mergeBodyPreservingLog(body, existingBody) : existingBody;
-  const fileString = matter.stringify(finalBody || '', merged);
-  await fs.writeFile(abs, fileString, 'utf8');
-  return { path: toRelPath(abs), frontmatter: merged, body: finalBody || '' };
+
+  await fs.writeFile(abs, matter.stringify(finalBody || '', merged), 'utf8');
+  return toItem(abs, merged, finalBody);
+}
+
+/**
+ * Write item and optionally append log lines in a single read/write cycle.
+ * Used by POST /api/item when status changes.
+ */
+export async function writeItemWithLog(relPath, frontmatter = {}, body = undefined, logLines = []) {
+  const abs = resolveDataPath(relPath);
+  await ensureDirAsync(path.dirname(abs));
+
+  const { data: existingData, content: existingBody } = await readExisting(abs);
+  const merged = buildMergedFrontmatter(existingData, frontmatter);
+  let finalBody =
+    body !== undefined ? mergeBodyPreservingLog(body, existingBody) : existingBody;
+
+  if (logLines.length > 0) {
+    finalBody = appendLinesToContent(finalBody, logLines);
+  }
+
+  await fs.writeFile(abs, matter.stringify(finalBody || '', merged), 'utf8');
+  return toItem(abs, merged, finalBody);
 }
 
 /** Update ONLY the frontmatter, leaving body untouched. Returns the new item. */
@@ -89,32 +130,60 @@ export async function patchFrontmatter(relPath, patch) {
     updated_at: NOW(),
   };
   await fs.writeFile(abs, matter.stringify(parsed.content || '', merged), 'utf8');
-  return { path: toRelPath(abs), frontmatter: merged, body: parsed.content || '' };
+  return toItem(abs, merged, parsed.content || '');
 }
 
-/** Append raw lines to the body's `## Log` section, creating it if absent. */
+/**
+ * Append raw lines to the body's `## Log` section, creating it if absent.
+ * Returns the full item, or null if the file is missing.
+ */
 export async function appendToLog(relPath, lines) {
-  if (!lines || (Array.isArray(lines) ? lines.length : 1) === 0) return;
+  if (!lines || (Array.isArray(lines) ? lines.length : 1) === 0) return null;
   const lineArr = Array.isArray(lines) ? lines : [lines];
 
   const abs = resolveDataPath(relPath);
   if (!existsSync(abs)) return null;
 
   const parsed = matter(await fs.readFile(abs, 'utf8'));
-  let content = parsed.content || '';
+  const content = appendLinesToContent(parsed.content || '', lineArr);
 
-  const stamp = NOW();
-  const newLines = lineArr.map((l) => `- ${stamp} | ${l}`).join('\n');
+  await fs.writeFile(abs, matter.stringify(content, parsed.data), 'utf8');
+  return toItem(abs, parsed.data || {}, content);
+}
 
-  if (/^##\s+Log\b/m.test(content)) {
-    // Insert right after the `## Log` heading line.
-    content = content.replace(/(^##\s+Log\b[^\n]*\n)/m, `$1${newLines}\n`);
+/**
+ * Append a log line and optionally replace the non-log body (notes).
+ * Single read/write for POST /api/item/log.
+ */
+export async function appendLogWithNotes(relPath, lines, notesBody) {
+  if (!lines || (Array.isArray(lines) ? lines.length : 1) === 0) return null;
+  const lineArr = Array.isArray(lines) ? lines : [lines];
+
+  const abs = resolveDataPath(relPath);
+  if (!existsSync(abs)) return null;
+
+  const parsed = matter(await fs.readFile(abs, 'utf8'));
+  const existingLog = extractLogSection(parsed.content || '');
+  const notes =
+    notesBody !== undefined
+      ? String(notesBody).trimEnd()
+      : stripLogFromContent(parsed.content || '');
+
+  let content;
+  if (existingLog) {
+    const base = notes ? `${notes}\n\n${existingLog}` : existingLog;
+    content = appendLinesToContent(base, lineArr);
   } else {
-    // No Log section yet — create one at the end (separated from body).
-    const sep = content.trimEnd().length ? '\n\n' : '';
-    content = `${content.trimEnd()}${sep}## Log\n${newLines}\n`;
+    content = appendLinesToContent(notes, lineArr);
   }
 
   await fs.writeFile(abs, matter.stringify(content, parsed.data), 'utf8');
-  return toRelPath(abs);
+  return toItem(abs, parsed.data || {}, content);
+}
+
+function stripLogFromContent(body) {
+  if (!body) return '';
+  const m = body.match(/^##\s+Log\b/m);
+  if (!m) return body.trimEnd();
+  return body.slice(0, m.index).trimEnd();
 }
