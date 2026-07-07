@@ -3,39 +3,10 @@ import path from 'node:path';
 import matter from 'gray-matter';
 import { getDataDir, toRelPath } from './paths.js';
 import { readTreeOrder } from './treeOrder.js';
-import { readFrontmatter } from './frontmatter.js';
 
 const HIDDEN = new Set(['.trash', 'node_modules', '.git']);
 const PROJECT_FILE = '_project.md';
 const INBOX_NAME = '_inbox';
-
-let cachedTree = null;
-let buildingPromise = null;
-
-/** Drop the in-memory tree cache (call after any filesystem mutation). */
-export function invalidateTreeCache() {
-  cachedTree = null;
-  buildingPromise = null;
-}
-
-/** Build or return cached tree. Concurrent callers share one in-flight build. */
-export async function getTree() {
-  if (cachedTree) return cachedTree;
-  if (buildingPromise) return buildingPromise;
-
-  buildingPromise = buildTree()
-    .then((result) => {
-      cachedTree = result;
-      buildingPromise = null;
-      return cachedTree;
-    })
-    .catch((err) => {
-      buildingPromise = null;
-      throw err;
-    });
-
-  return buildingPromise;
-}
 
 /** Recursively scan DATA_DIR and build the project tree (including _inbox). */
 export async function buildTree() {
@@ -52,10 +23,9 @@ function sortFolderNodes(nodes, parentKey, order) {
     return nodes;
   }
 
-  const indexMap = new Map(orderedNames.map((name, i) => [name, i]));
   return nodes.sort((a, b) => {
-    const ai = indexMap.get(a.name) ?? -1;
-    const bi = indexMap.get(b.name) ?? -1;
+    const ai = orderedNames.indexOf(a.name);
+    const bi = orderedNames.indexOf(b.name);
     if (ai === -1 && bi === -1) return a.name.localeCompare(b.name, 'en', { numeric: true });
     if (ai === -1) return 1;
     if (bi === -1) return -1;
@@ -71,6 +41,7 @@ async function scanDir(dirAbs, order, parentKey) {
     return [];
   }
 
+  // Stable, readable sort: folders first then files, alphabetical.
   entries.sort((a, b) => {
     if (a.isDirectory() !== b.isDirectory()) return a.isDirectory() ? -1 : 1;
     return a.name.localeCompare(b.name, 'en', { numeric: true });
@@ -80,12 +51,14 @@ async function scanDir(dirAbs, order, parentKey) {
   const folderNodes = [];
   for (const entry of entries) {
     if (entry.name.startsWith('.')) {
+      // allow _inbox etc., but skip dotfiles/dotdirs (.trash, .git)
       if (HIDDEN.has(entry.name)) continue;
     }
 
     const abs = path.join(dirAbs, entry.name);
 
     if (entry.isDirectory()) {
+      // The _inbox folder is a special top-level "inbox" node.
       const isInbox = abs === path.join(getDataDir(), INBOX_NAME);
       const type = isInbox ? 'inbox' : 'project';
       const meta = isInbox ? {} : await readProjectMeta(abs);
@@ -124,19 +97,22 @@ async function scanDir(dirAbs, order, parentKey) {
   return [...sortedFolders, ...taskNodes];
 }
 
+/** Read a project folder's `_project.md` frontmatter (or empty meta). */
 async function readProjectMeta(dirAbs) {
   const file = path.join(dirAbs, PROJECT_FILE);
   try {
-    return await readFrontmatter(file);
+    const parsed = matter(await fs.readFile(file, 'utf8'));
+    return parsed.data || {};
   } catch {
     return {};
   }
 }
 
+/** Read just the frontmatter of a .md file, defensively. */
 async function quickMeta(fileAbs) {
   try {
-    const fm = await readFrontmatter(fileAbs);
-    return pickDisplayMeta(fm);
+    const parsed = matter(await fs.readFile(fileAbs, 'utf8'));
+    return pickDisplayMeta(parsed.data || {});
   } catch {
     return {};
   }
@@ -164,9 +140,4 @@ export function walkTasks(treeNodes, predicate) {
   };
   visit(treeNodes);
   return out;
-}
-
-/** Find the first task node with is_current === true. */
-export function findCurrentTask(treeNodes) {
-  return walkTasks(treeNodes, (meta) => meta.is_current === true)[0] || null;
 }

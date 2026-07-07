@@ -1,27 +1,55 @@
-import { useEffect } from 'react';
-import { useAppStore, getCurrentError } from '../store/useAppStore.js';
-
-/** Call once at app root to load the current-focus banner. */
-export function useCurrentInit() {
-  const refreshCurrent = useAppStore((s) => s.refreshCurrent);
-  useEffect(() => {
-    refreshCurrent();
-  }, [refreshCurrent]);
-}
+import { useState, useEffect, useCallback } from 'react';
+import { api, ApiError } from '../api/client.js';
+import { useAppStore } from '../store/useAppStore.js';
 
 /**
- * Access focus-switch actions and state (no duplicate fetch — use useCurrentInit at root).
+ * Tracks the global current-focus task and keeps the store banner in sync.
+ * `switchFocus` enforces the stop_note flow client-side but the server is
+ * the final authority (returns 400 if validation fails).
  */
 export function useCurrent() {
-  const switching = useAppStore((s) => s.switching);
-  const switchFocus = useAppStore((s) => s.switchFocus);
-  const currentError = useAppStore((s) => s.currentError);
-  const refreshCurrent = useAppStore((s) => s.refreshCurrent);
+  const [error, setError] = useState(null);
+  const [switching, setSwitching] = useState(false);
+  const setCurrent = useAppStore((s) => s.setCurrent);
+  const pushToast = useAppStore((s) => s.pushToast);
+
+  const refresh = useCallback(async () => {
+    try {
+      const data = await api.getCurrent();
+      setCurrent(data.current);
+    } catch (err) {
+      setError(err);
+    }
+  }, [setCurrent]);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  const switchFocus = useCallback(
+    async ({ path, stop_note }) => {
+      setSwitching(true);
+      setError(null);
+      try {
+        const data = await api.setCurrent({ path, stop_note });
+        await refresh();
+        pushToast('success', 'تمرکز بروز شد.');
+        return data;
+      } catch (err) {
+        setError(err);
+        pushToast('error', err.message || 'سوییچ تمرکز ناموفق بود.');
+        throw err;
+      } finally {
+        setSwitching(false);
+      }
+    },
+    [refresh, pushToast]
+  );
 
   return {
-    refresh: refreshCurrent,
+    refresh,
     switchFocus,
     switching,
-    error: getCurrentError(currentError),
+    error: error instanceof ApiError ? error : null,
   };
 }

@@ -1,17 +1,29 @@
-import { useCallback } from 'react';
-import { api } from '../api/client.js';
+import { useState, useEffect, useCallback } from 'react';
+import { api, ApiError } from '../api/client.js';
 import { useAppStore } from '../store/useAppStore.js';
-import { useApiQuery } from './useApiQuery.js';
 
 export function useTree() {
+  const [tree, setTree] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const treeVersion = useAppStore((s) => s.treeVersion);
 
-  const fetcher = useCallback(async () => {
-    const data = await api.getTree();
-    return data.tree;
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await api.getTree();
+      setTree(data.tree);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const { data: tree, loading, revalidating, error, refresh } = useApiQuery(fetcher, [treeVersion]);
+  useEffect(() => {
+    refresh();
+  }, [refresh, treeVersion]);
 
-  return { tree, loading, revalidating, error, refresh };
+  return { tree, loading, error: error instanceof ApiError ? error : null, refresh };
 }

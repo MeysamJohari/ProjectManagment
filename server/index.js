@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import morgan from 'morgan';
@@ -8,7 +9,6 @@ import { getDataDir, ensureDir } from './lib/paths.js';
 import { ensureRepo } from './lib/backup.js';
 import { purgeOldTrash, TRASH_RETENTION_DAYS } from './lib/trash.js';
 import { authMiddleware } from './middleware/auth.js';
-import { errorHandler } from './middleware/errorHandler.js';
 import { pingRouter } from './routes/ping.js';
 import { treeRouter } from './routes/tree.js';
 import { itemRouter } from './routes/item.js';
@@ -19,11 +19,13 @@ import { projectRouter } from './routes/project.js';
 const PORT = Number(process.env.PORT) || 4001;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 
+// ── Startup: ensure DATA_DIR, _inbox, seed sample data, git init ─────────
 async function bootstrap() {
   const dataDir = getDataDir();
   ensureDir(dataDir);
   ensureDir(path.join(dataDir, '_inbox'));
 
+  // Seed sample tasks only once (marker file prevents re-seeding after user deletes them).
   const seedMarker = path.join(dataDir, '.seed-done');
   if (!fs.existsSync(seedMarker)) {
     const inboxDir = path.join(dataDir, '_inbox');
@@ -47,6 +49,7 @@ async function bootstrap() {
     console.log(`[trash] purged ${purged} item(s) older than ${TRASH_RETENTION_DAYS} days`);
   }
 
+  // Re-check trash daily.
   setInterval(async () => {
     try {
       const result = await purgeOldTrash();
@@ -56,7 +59,7 @@ async function bootstrap() {
     } catch (err) {
       console.error('[trash] purge failed:', err);
     }
-  }, 24 * 60 * 60 * 1000).unref?.();
+  }, 24 * 60 * 60 * 1000);
 }
 
 function seedSample(dataDir) {
@@ -105,45 +108,44 @@ last_note: "تسک‌های بدون پروژه در _inbox قرار می‌گی
   if (!fs.existsSync(f2)) fs.writeFileSync(f2, sample2, 'utf8');
 }
 
-async function main() {
-  await bootstrap();
-
-  const app = express();
-  app.use(express.json({ limit: '2mb' }));
-  app.use(cors({ origin: CLIENT_ORIGIN }));
-  if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
-
-  app.use('/api', authMiddleware);
-
-  app.use('/api', pingRouter);
-  app.use('/api', treeRouter);
-  app.use('/api', itemRouter);
-  app.use('/api', todayRouter);
-  app.use('/api', currentRouter);
-  app.use('/api', projectRouter);
-
-  app.get('/', (_req, res) => res.json({ name: 'personal-pm-server', ok: true }));
-  app.use((req, res) => res.status(404).json({ error: 'Not found', path: req.path }));
-  app.use(errorHandler);
-
-  const server = app.listen(PORT, () => {
-    console.log(`[server] Personal PM API on http://localhost:${PORT}`);
-    console.log(`[server] DATA_DIR = ${getDataDir()}`);
-  });
-
-  server.on('error', (err) => {
-    if (err.code === 'EADDRINUSE') {
-      console.error(
-        `[server] Port ${PORT} is already in use. Stop the other process or change PORT in .env.`
-      );
-      console.error(`[server] Windows: netstat -ano | findstr :${PORT}  then  taskkill /PID <pid> /F`);
-      process.exit(1);
-    }
-    throw err;
-  });
-}
-
-main().catch((err) => {
-  console.error('[startup] failed:', err);
+// ── Express app ─────────────────────────────────────────────────────────
+bootstrap().catch((err) => {
+  console.error('[startup] bootstrap failed:', err);
   process.exit(1);
+});
+
+const app = express();
+app.use(express.json({ limit: '2mb' }));
+app.use(cors({ origin: CLIENT_ORIGIN }));
+if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
+
+// Auth on all API routes.
+app.use('/api', authMiddleware);
+
+// Routers.
+app.use('/api', pingRouter);
+app.use('/api', treeRouter);
+app.use('/api', itemRouter);
+app.use('/api', todayRouter);
+app.use('/api', currentRouter);
+app.use('/api', projectRouter);
+
+// Health + 404.
+app.get('/', (_req, res) => res.json({ name: 'personal-pm-server', ok: true }));
+app.use((req, res) => res.status(404).json({ error: 'Not found', path: req.path }));
+
+const server = app.listen(PORT, () => {
+  console.log(`[server] Personal PM API on http://localhost:${PORT}`);
+  console.log(`[server] DATA_DIR = ${getDataDir()}`);
+});
+
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(
+      `[server] Port ${PORT} is already in use. Stop the other process or change PORT in .env.`
+    );
+    console.error(`[server] Windows: netstat -ano | findstr :${PORT}  then  taskkill /PID <pid> /F`);
+    process.exit(1);
+  }
+  throw err;
 });

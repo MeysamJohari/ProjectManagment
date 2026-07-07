@@ -5,11 +5,6 @@ import path from 'node:path';
 
 let git = null;
 let ready = false;
-let pendingPaths = new Set();
-let pendingMessage = 'update';
-let commitTimer = null;
-
-const DEBOUNCE_MS = 2000;
 
 /** On startup: ensure DATA_DIR is a git repo (local-only, no remote). */
 export async function ensureRepo() {
@@ -20,6 +15,7 @@ export async function ensureRepo() {
     const g = simpleGit(dataDir);
     try {
       await g.init();
+      // Local identity so commits don't fail on a fresh machine.
       try {
         await g.addConfig('user.email', 'personal-pm@local', false, 'local');
         await g.addConfig('user.name', 'Personal PM (auto)', false, 'local');
@@ -35,54 +31,20 @@ export async function ensureRepo() {
   return true;
 }
 
-async function runCommit() {
-  if (!ready || !git) return;
-  const paths = [...pendingPaths];
-  const message = pendingMessage;
-  pendingPaths.clear();
-  pendingMessage = 'update';
-  commitTimer = null;
-
-  try {
-    const dataDir = getDataDir();
-    if (paths.length > 0) {
-      const relPaths = paths.map((p) => {
-        const rel = path.relative(dataDir, p).replace(/\\/g, '/');
-        return rel || '.';
-      });
-      await git.add(relPaths);
-    } else {
-      await git.add('-A');
-    }
-    const status = await git.status();
-    if (status.isClean()) return;
-    await git.commit(`auto: ${message}`);
-  } catch (err) {
-    console.warn('[backup] git commit failed:', err.message);
-  }
-}
-
 /**
- * Fire-and-forget auto-commit after a mutation (debounced, scoped paths).
- * @param {string} message
- * @param {string|string[]} [changedPaths] absolute or relative paths under DATA_DIR
+ * Fire-and-forget auto-commit after a mutation.
+ * Never blocks the response; logs failures to console.
  */
-export function autoCommit(message, changedPaths) {
+export function autoCommit(message) {
   if (!ready || !git) return;
-  pendingMessage = message;
-
-  if (changedPaths) {
-    const dataDir = getDataDir();
-    const list = Array.isArray(changedPaths) ? changedPaths : [changedPaths];
-    for (const p of list) {
-      const abs = path.isAbsolute(p) ? p : path.join(dataDir, p.replace(/\\/g, '/'));
-      pendingPaths.add(abs);
+  (async () => {
+    try {
+      await git.add('-A');
+      const status = await git.status();
+      if (status.isClean()) return; // nothing to commit
+      await git.commit(`auto: ${message}`);
+    } catch (err) {
+      console.warn('[backup] git commit failed:', err.message);
     }
-  }
-
-  if (commitTimer) clearTimeout(commitTimer);
-  commitTimer = setTimeout(() => {
-    runCommit().catch((err) => console.warn('[backup] commit error:', err.message));
-  }, DEBOUNCE_MS);
-  if (commitTimer.unref) commitTimer.unref();
+  })();
 }

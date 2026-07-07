@@ -63,8 +63,8 @@ export const api = {
   getItem: (path) => request('/item', { query: { path } }),
   createItem: ({ path, frontmatter, body }) =>
     request('/item', { method: 'POST', body: { path, frontmatter, body } }),
-  appendLogNote: ({ path, text, notes }) =>
-    request('/item/log', { method: 'POST', body: { path, text, notes } }),
+  appendLogNote: ({ path, text }) =>
+    request('/item/log', { method: 'POST', body: { path, text } }),
   deleteItem: (path) => request('/item', { method: 'DELETE', query: { path } }),
   getToday: () => request('/today'),
   getCurrent: () => request('/current'),

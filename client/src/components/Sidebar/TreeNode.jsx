@@ -1,7 +1,6 @@
-import { useState, useRef, memo } from 'react';
+import { useState, useRef } from 'react';
 import { ChevronLeft, Folder, FolderPlus, Inbox, FileText, Plus, Star, Trash2, Pencil } from 'lucide-react';
 import { StatusBadge } from '../ui/Badge.jsx';
-import { nodeLabel } from '../../lib/treeUtils.js';
 
 const DRAG_MIME = 'application/x-pm-item';
 
@@ -22,6 +21,12 @@ function parseDragPayload(e) {
   return null;
 }
 
+function nodeLabel(node) {
+  if (!node) return '';
+  if (node.type === 'inbox') return 'صندوق ورودی';
+  return node.meta?.title || node.name;
+}
+
 /**
  * A single tree node. Recursive: folders render their children.
  * RTL notes (UI Kit §5.7):
@@ -30,7 +35,7 @@ function parseDragPayload(e) {
  *  - "+" button sits on the far end (start of the LTR reading = right in RTL)
  * DnD: tasks → folder (move); project folders → sibling folder (reorder).
  */
-function TreeNodeInner({
+export function TreeNode({
   node,
   depth = 0,
   parentPath = '',
@@ -344,5 +349,3 @@ function TreeNodeInner({
     </div>
   );
 }
-
-export const TreeNode = memo(TreeNodeInner);

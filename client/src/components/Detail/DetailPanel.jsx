@@ -18,9 +18,8 @@ import { LogTimeline } from './LogTimeline.jsx';
  * up Save (POST /api/item — never touches is_current) and permanent delete.
  */
 export function DetailPanel({ path }) {
-  const { item, loading, error, reload, save, remove, setItem } = useItem(path);
+  const { item, loading, error, reload, save, remove } = useItem(path);
   const pushToast = useAppStore((s) => s.pushToast);
-  const bumpTree = useAppStore((s) => s.bumpTree);
   const current = useAppStore((s) => s.current);
 
   const [fmDraft, setFmDraft] = useState(null);
@@ -123,11 +122,12 @@ export function DetailPanel({ path }) {
       const notes = notesDraft !== null ? notesDraft : stripLogFromBody(item.body);
       const nextNotes = appendWorkNoteBlock(notes, text);
 
-      const updated = await api.appendLogNote({ path, text, notes: nextNotes });
-      setItem(updated);
+      const updated = await api.appendLogNote({ path, text });
+      const logRaw = extractLogRawText(updated.body);
+      const body = buildBodyWithLog(nextNotes, logRaw);
+      await save({ frontmatter: {}, body });
       setNotesDraft(null);
       setLogDraft(null);
-      bumpTree();
       pushToast('success', 'کار در تاریخچه و یادداشت ثبت شد.');
     } catch (err) {
       pushToast('error', err.message || 'ثبت کار ناموفق بود.');
@@ -155,7 +155,6 @@ export function DetailPanel({ path }) {
       setNotesDraft(null);
       setLogDraft(null);
       setFmDirty(false);
-      bumpTree();
       pushToast('success', 'ذخیره شد.');
     } catch (err) {
       pushToast('error', err.message || 'ذخیره ناموفق بود.');

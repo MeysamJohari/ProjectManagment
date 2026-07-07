@@ -1,50 +1,53 @@
 import { Router } from 'express';
 import { existsSync } from 'node:fs';
-import { getTree, findCurrentTask, invalidateTreeCache } from '../lib/tree.js';
-import { patchFrontmatter, appendToLog, readItem } from '../lib/files.js';
+import { buildTree, walkTasks } from '../lib/tree.js';
+import { patchFrontmatter, appendToLog } from '../lib/files.js';
 import { resolveDataPath, toRelPath } from '../lib/paths.js';
 import { focusStartLine, focusStopLine } from '../lib/log.js';
 import { autoCommit } from '../lib/backup.js';
-import { asyncHandler } from '../middleware/asyncHandler.js';
 
 export const currentRouter = Router();
 
 const STOP_NOTE_MIN = 10;
 
-currentRouter.get(
-  '/current',
-  asyncHandler(async (_req, res) => {
-    const { tree } = await getTree();
-    const node = findCurrentTask(tree);
+// ── GET /api/current ────────────────────────────────────────────────────
+currentRouter.get('/current', async (_req, res) => {
+  try {
+    const { tree } = await buildTree();
+    const node = walkTasks(tree, (meta) => meta.is_current === true)[0] || null;
     if (!node) return res.json({ current: null });
     res.json({ current: { path: node.path, frontmatter: node.meta } });
-  })
-);
+  } catch (err) {
+    console.error('[current:get]', err);
+    res.status(500).json({ error: 'Failed to get current', message: err.message });
+  }
+});
 
-currentRouter.put(
-  '/current',
-  asyncHandler(async (req, res) => {
-    const { path: targetPath, stop_note } = req.body || {};
-    if (!targetPath) return res.status(400).json({ error: 'Missing "path" in body' });
+// ── PUT /api/current ────────────────────────────────────────────────────
+// Body: { path, stop_note? }
+// The ONLY way to change is_current. Enforces the stop_note rule.
+currentRouter.put('/current', async (req, res) => {
+  const { path: targetPath, stop_note } = req.body || {};
+  if (!targetPath) return res.status(400).json({ error: 'Missing "path" in body' });
 
+  try {
+    // 0. Target must exist.
     const targetAbs = resolveDataPath(targetPath);
     if (!existsSync(targetAbs)) {
       return res.status(404).json({ error: 'Not found', path: targetPath });
     }
 
-    const { tree } = await getTree();
-    const prevNode = findCurrentTask(tree);
+    // 1. Find whatever is currently focused.
+    const { tree } = await buildTree();
+    const prevNode = walkTasks(tree, (meta) => meta.is_current === true)[0] || null;
     const previous = prevNode ? prevNode.path : null;
 
+    // No-op: already current.
     if (previous && previous === targetPath) {
-      const item = await readItem(targetPath);
-      return res.json({
-        previous,
-        current: targetPath,
-        currentFrontmatter: item?.frontmatter ?? prevNode.meta,
-      });
+      return res.json({ previous, current: targetPath });
     }
 
+    // 2. If something else is focused, a stop_note is mandatory.
     if (previous) {
       if (!stop_note || String(stop_note).trim().length < STOP_NOTE_MIN) {
         return res.status(400).json({
@@ -53,20 +56,20 @@ currentRouter.put(
           previous,
         });
       }
+      // Log focus: stopped on the old one, then clear its flag.
       await appendToLog(previous, [focusStopLine(stop_note)]);
       await patchFrontmatter(previous, { is_current: false });
     }
 
-    const updated = await patchFrontmatter(targetPath, { is_current: true });
+    // 3. Focus the new one.
+    await patchFrontmatter(targetPath, { is_current: true });
     await appendToLog(targetPath, [focusStartLine()]);
 
-    invalidateTreeCache();
-    autoCommit(`focus → ${toRelPath(targetAbs)}`, [targetAbs, previous ? resolveDataPath(previous) : null].filter(Boolean));
-
-    res.json({
-      previous,
-      current: targetPath,
-      currentFrontmatter: updated?.frontmatter ?? {},
-    });
-  })
-);
+    autoCommit(`focus → ${toRelPath(targetAbs)}`);
+    res.json({ previous, current: targetPath });
+  } catch (err) {
+    if (err.code === 'E_ESCAPE') return res.status(400).json({ error: err.message });
+    console.error('[current:put]', err);
+    res.status(500).json({ error: 'Failed to set current', message: err.message });
+  }
+});

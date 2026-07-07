@@ -4,13 +4,18 @@ import { useTree } from '../../hooks/useTree.js';
 import { TreeNode } from './TreeNode.jsx';
 import { api } from '../../api/client.js';
 import { slugify } from '../../lib/format.js';
-import { nodeLabel } from '../../lib/treeUtils.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { Button } from '../ui/Button.jsx';
 import { Skeleton } from '../ui/Feedback.jsx';
 import { Modal } from '../ui/Modal.jsx';
 
 const INBOX_PATH = '_inbox';
+
+function nodeLabel(node) {
+  if (!node) return '';
+  if (node.type === 'inbox') return 'صندوق ورودی';
+  return node.meta?.title || node.name;
+}
 
 /**
  * Renders the recursive project tree (incl. _inbox).
