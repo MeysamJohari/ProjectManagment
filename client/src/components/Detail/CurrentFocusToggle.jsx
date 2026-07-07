@@ -24,12 +24,11 @@ export function CurrentFocusToggle({ path, isCurrent, onChanged }) {
       setPauseOpen(true);
       return;
     }
-    // Nothing else is focused → switch directly.
     try {
       await switchFocus({ path });
       onChanged?.();
     } catch {
-      /* toast already shown in hook */
+      /* toast already shown in store */
     }
   };
 

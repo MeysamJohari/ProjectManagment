@@ -16,7 +16,7 @@
 
 ## ۰. وضعیت فعلی
 
-**آخرین به‌روزرسانی:** Phase 0 + 1 + 2 کامل (client-side ~۹۵٪).
+**آخرین به‌روزرسانی:** Phase 0 + 1 + 2 کامل + بهینه‌سازی عملکرد (cache، fetch dedup، bundle).
 
 | فاز | وضعیت | توضیح |
 |-----|-------|-------|
@@ -64,17 +64,21 @@ ProjectManagment/
 │   └── .git/                   ⬜ (گیت‌ریپوی محلی backup، توسط ensureRepo)
 │
 ├── server/                     ✅ کامل
-│   ├── package.json            ✅ express, gray-matter, cors, dotenv, morgan, nanoid, simple-git
-│   ├── index.js                ✅ bootstrap (dirs, seed, git) + express app + routers
-│   ├── middleware/auth.js      ✅ Bearer token، pass-through تا ENFORCE_AUTH=true
+│   ├── package.json            ✅ express, gray-matter, cors, dotenv, morgan, simple-git
+│   ├── index.js                ✅ bootstrap (await قبل از listen) + express app + routers
+│   ├── middleware/
+│   │   ├── auth.js             ✅ Bearer token، pass-through تا ENFORCE_AUTH=true
+│   │   ├── asyncHandler.js     ✅ wrapper برای routeهای async
+│   │   └── errorHandler.js     ✅ E_ESCAPE → 400، خطای متمرکز
 │   ├── lib/
-│   │   ├── paths.js            ✅ getDataDir / resolveDataPath (anti-traversal) / ensureDir / toRelPath
-│   │   ├── files.js            ✅ readItem / writeItem / patchFrontmatter / appendToLog
+│   │   ├── paths.js            ✅ getDataDir / resolveDataPath / normalizeRelPath / ensureDir(Async)
+│   │   ├── frontmatter.js      ✅ readFrontmatter (خواندن فقط YAML برای tree scan)
+│   │   ├── files.js            ✅ readItem / writeItem / writeItemWithLog / appendLogWithNotes
 │   │   ├── log.js              ✅ status/focus line builders + parseLogLine + parseLogFromBody
-│   │   ├── tree.js             ✅ buildTree + scanDir + walkTasks + folder order
+│   │   ├── tree.js             ✅ getTree (cache) + buildTree + invalidateTreeCache + walkTasks
 │   │   ├── treeOrder.js        ✅ read/write `.tree-order.json` برای ترتیب فولدرها
 │   │   ├── trash.js            ✅ purge legacy `.trash/` (۱۰ روز)
-│   │   └── backup.js           ✅ ensureRepo (git init) + autoCommit (fire-and-forget)
+│   │   └── backup.js           ✅ ensureRepo + autoCommit (debounced, scoped git add)
 │   └── routes/
 │       ├── ping.js             ✅ GET /api/ping
 │       ├── tree.js             ✅ GET /api/tree
@@ -84,7 +88,7 @@ ProjectManagment/
 │       └── project.js          ✅ POST|DELETE /api/project
 │
 └── client/                     ✅ کامل
-    ├── package.json            ✅ react, react-dom, zustand, lucide-react, @uiw/react-md-editor, vite, tailwind
+    ├── package.json            ✅ react, react-dom, zustand, lucide-react, vite, tailwind
     ├── vite.config.js          ✅ proxy /api → :4001، loadEnv از روت
     ├── index.html              ✅ lang="fa" dir="rtl" + فونت Vazirmatn
     ├── tailwind.config.js      ✅ توکن‌های کامل PM UI Kit (colors/radius/shadow/fontSize)
@@ -92,18 +96,20 @@ ProjectManagment/
     └── src/
         ├── main.jsx            ✅
         ├── App.jsx             ✅ ریشه UI: ToastHost + AppShell + Today/Projects views
-        ├── index.css           ✅ tokens + scrollbar + RTL + react-md-editor (فارسی/RTL)
-        ├── api/client.js       ✅ request + ApiError + api.{…,createItem,appendLogNote,deleteItem,…}
+        ├── index.css           ✅ tokens + scrollbar + RTL
+        ├── api/client.js       ✅ request + ApiError + api.{…,appendLogNote(notes?),…}
         ├── lib/
-        │   ├── constants.js    ✅ STATUS/PRIORITY (label + کلاس‌های Tailwind) + OPTIONS + STOP_NOTE_MIN + VIEWS
-        │   └── format.js       ✅ toFa / formatDateTime / parseLogLine / parseLogFromBody / stripLogFromBody / appendWorkNoteBlock / buildBodyWithLog / slugify
+        │   ├── constants.js    ✅ STATUS/PRIORITY + OPTIONS + STOP_NOTE_MIN + VIEWS
+        │   ├── format.js       ✅ toFa / formatDateTime / parseLogLine / stripLogFromBody / …
+        │   └── treeUtils.js    ✅ nodeLabel (مشترک TreeNode + ProjectTree)
         ├── store/
-        │   └── useAppStore.js  ✅ zustand: view, selectedPath, current, toasts
+        │   └── useAppStore.js  ✅ zustand: view, selectedPath, current, switchFocus, toasts, treeVersion
         ├── hooks/
+        │   ├── useApiQuery.js  ✅ fetch مشترک با stale-while-revalidate
         │   ├── useTree.js      ✅
-        │   ├── useItem.js      ✅
+        │   ├── useItem.js      ✅ (+ stale-response guard)
         │   ├── useToday.js     ✅
-        │   └── useCurrent.js   ✅
+        │   └── useCurrent.js   ✅ useCurrentInit (یک‌بار) + switchFocus در store
         ├── components/
         │   ├── ui/             ✅ Button, Card, Badge, Input(Field/Input/Textarea/AutoResizeTextarea/Select), Modal, Toast(ToastHost), Feedback(Skeleton/Spinner/EmptyState)
         │   ├── layout/         ✅ AppShell, Sidebar, TopBar, CurrentBanner
@@ -119,7 +125,7 @@ ProjectManagment/
 1. **`status` چندتایی است، `is_current` یکتا و سراسری.** فقط یک فایل در کل سیستم می‌تواند `is_current: true` داشته باشد.
 2. **`is_current` فقط از طریق `PUT /api/current` تغییر می‌کند.** `POST /api/item` اگر `is_current` در بدنه بیاید → **400**.
 3. **سوییچ focus وقتی تسک دیگری current است، نیازمند `stop_note` (≥ ۱۰ کاراکتر) است** → بدون آن **400**.
-4. **بخش `## Log` همیشه append-only است.** هرگز بازنویسی/حذف نشود. سه نوع رویداد: `status:`، `focus:`، `note:` (ثبت کار دستی). «ثبت کار» از `POST /api/item/log` → `appendToLog` + `noteLine`؛ یادداشت تسک جداگانه با خط جداکننده به‌روز می‌شود.
+4. **بخش `## Log` همیشه append-only است.** هرگز بازنویسی/حذف نشود. سه نوع رویداد: `status:`، `focus:`، `note:` (ثبت کار دستی). «ثبت کار» از `POST /api/item/log` → `appendLogWithNotes` (یک read/write)؛ پارامتر اختیاری `notes` برای به‌روزرسانی یادداشت تسک در همان درخواست.
 5. **حذف = permanent delete** با `fs.unlink` (تسک) یا `fs.rm` (پروژه). دیگر به `.trash/` منتقل نمی‌شود. پوشه `.trash/` legacy است و فقط purge خودکار دارد.
 6. **Seed فقط یک‌بار:** فایل `data/.seed-done` بعد از اولین seed ساخته می‌شود — حتی اگر inbox خالی شود، تسک‌های نمونه دوباره ساخته نمی‌شوند.
 7. **DATA_DIR گیت‌ریپوی مستقل خودش را دارد.** کد و داده‌ی کاربر دو ریپو جدا هستند.
@@ -128,7 +134,9 @@ ProjectManagment/
 10. **ترتیب فولدرهای پروژه** در `data/.tree-order.json` ذخیره می‌شود. `_inbox` همیشه اول است و قابل جابجایی نیست.
 11. **DnD در سایدبار:** تسک → فولدر (انتقال)؛ فولدر پروژه → فولدر هم‌سطح (تغییر ترتیب). inbox draggable/reorderable نیست.
 12. **یادداشت زمینه (`last_note`)** از `AutoResizeTextarea` استفاده می‌کند — با رشد متن، ارتفاع خودکار زیاد می‌شود.
-13. **بدنه تسک:** یادداشت ثابت (`TaskNotes`) جدا از تاریخچه (`LogTimeline`). بخش `## Log` هنگام save با `mergeBodyPreservingLog` در `files.js` حفظ می‌شود. پارس بخش Log در `format.js` با `findLogSectionRange` — **از `$` با فلگ `m` در lookahead استفاده نکن** (باگ strip؛ جزئیات در `KNOWN_ISSUES.md` #7).
+13. **بدنه تسک:** یادداشت ثابت (`TaskNotes`) جدا از تاریخچه (`LogTimeline`). بخش `## Log` هنگام save با `mergeBodyPreservingLog` در `files.js` حفظ می‌شود. پارس Log در `format.js` با `findLogSectionRange` — **از `$` با فلگ `m` در lookahead استفاده نکن** (جزئیات `KNOWN_ISSUES.md` #7).
+14. **کش درخت:** `getTree()` در `server/lib/tree.js` — بعد از هر mutation باید `invalidateTreeCache()` صدا زده شود.
+15. **تمرکز فعلی:** `switchFocus` فقط در `useAppStore`؛ `useCurrentInit()` یک‌بار در `App.jsx`. `PUT /api/current` فیلد `currentFrontmatter` برمی‌گرداند.
 
 ---
 
@@ -295,6 +303,15 @@ Phase 2 کامل است. موارد زیر برای فازهای بعدی:
 
 - **AutoResizeTextarea برای `last_note`:** فیلد «یادداشت زمینه» با `scrollHeight` رشد می‌کند؛ `resize-none overflow-hidden` تا متن کامل دیده شود.
 - **Folder reorder در سایدبار:** فولدرهای `type: project` draggable هستند؛ drop روی فولدر هم‌سطح → `POST /api/reorder` → `data/.tree-order.json`. `_inbox` ثابت در بالا و غیرقابل جابجایی.
-- **مارک‌داون body — UX فارسی:** `@uiw/react-md-editor` با CSS سفارشی `.pm-markdown-editor` — line-height 2، فاصله پارagraph/list، blockquote RTL، preview RTL. باگ save: `writeItem` اکنون `mergeBodyPreservingLog` می‌زند (قبلاً `existingBody` همیشه بر body جدید غلبه می‌کرد).
+- **مارک‌داون body — UX فارسی:** `writeItem` اکنون `mergeBodyPreservingLog` می‌زند (قبلاً `existingBody` همیشه بر body جدید غلبه می‌کرد). ویرایشگر `@uiw/react-md-editor` در session ۶ حذف شد (import نمی‌شد).
 - **حذف permanent:** `DELETE /api/item` → `fs.unlink`؛ `DELETE /api/project` → `fs.rm`. UI دیگر «سطل بازیافت» نشان نمی‌دهد.
 - **Seed یک‌بار:** `data/.seed-done` marker — حتی با inbox خالی، تسک‌های نمونه (welcome + بیمه) دوباره ساخته نمی‌شوند. علت کامل در `KNOWN_ISSUES.md` مورد #5.
+
+### تصمیمات ثبت‌شده در session ۶ (۲۰۲۶-۰۷-۰۷): بهینه‌سازی عملکرد
+
+- **کش درخت سرور:** `getTree()` + `invalidateTreeCache()` — جلوگیری از اسکن تکراری دیسک در `/tree`، `/today`، `/current`.
+- **خواندن frontmatter-only:** `server/lib/frontmatter.js` برای `quickMeta` در tree scan.
+- **یک read/write برای status change و ثبت کار:** `writeItemWithLog`، `appendLogWithNotes` (پارامتر `notes` اختیاری در `POST /api/item/log`).
+- **Git debounce:** `autoCommit` با debounce ۲ ثانیه و `git add` محدود به فایل‌های تغییرکرده.
+- **کلاینت:** `useApiQuery` (stale-while-revalidate)، `switchFocus` متمرکز در Zustand، حذف `@uiw/react-md-editor` (استفاده نمی‌شد).
+- **bootstrap await:** سرور قبل از `listen` bootstrap را کامل می‌کند.

@@ -1,5 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 // ESM has no __dirname; derive it from import.meta.url.
@@ -48,7 +49,19 @@ export function toRelPath(absPath) {
   return path.relative(dataDir, absPath).replace(/\\/g, '/');
 }
 
-/** Ensure a directory exists (recursive). */
+/** Normalize a relative DATA_DIR path (POSIX, no leading/trailing slashes). */
+export function normalizeRelPath(relPath) {
+  return String(relPath || '')
+    .replace(/\\/g, '/')
+    .replace(/^\/+|\/+$/g, '');
+}
+
+/** Ensure a directory exists (recursive, sync — startup/bootstrap only). */
 export function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
+}
+
+/** Ensure a directory exists (recursive, async — request hot paths). */
+export async function ensureDirAsync(dir) {
+  await fsp.mkdir(dir, { recursive: true });
 }

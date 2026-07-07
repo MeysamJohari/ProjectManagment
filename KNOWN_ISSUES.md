@@ -35,6 +35,29 @@
 
 ## ۱. موارد رفع‌شده (Fixed)
 
+### #8 — کندی بار اول + درخت/تمرکز ناهماهنگ + ثبت کار دو بار write [FIXED]
+**تاریخ:** 2026-07-07
+**ناحیه:** `server/lib/tree.js`، `client/src/hooks/*`، `client/src/components/Detail/DetailPanel.jsx`
+**شدت:** Medium
+
+**علّتام (Symptom):** بار اول صفحه کند بود؛ بعد از سوییچ تمرکز ستاره درخت به‌روز نمی‌شد؛ «ثبت کار» دو درخواست HTTP می‌زد.
+
+**علت ریشه‌ای (Root cause):**
+1. `/tree`، `/today`، `/current` هر کدام `buildTree()` جدا صدا می‌زدند (۳× اسکن دیسک).
+2. `useCurrent` در `App` و `CurrentFocusToggle` دوبار mount می‌شد.
+3. `handleAddWorkEntry` بعد از `appendLogNote` دوباره `save` می‌کرد.
+4. `bumpTree()` بعد از save/focus صدا زده نمی‌شد.
+
+**راه‌حل (Fix):**
+1. `getTree()` با cache + `invalidateTreeCache()` بعد از mutation.
+2. `switchFocus` در Zustand + `useCurrentInit` یک‌بار در `App`.
+3. `POST /api/item/log` پارامتر `notes` + `appendLogWithNotes` (یک write).
+4. `bumpTree()` بعد از save و switchFocus؛ `useTree` با stale-while-revalidate.
+
+**درس‌آموخته (Lesson):** برای داده‌ی مشترک بین چند endpoint از cache با invalidation صریح استفاده کن؛ mutationهای چندمرحله‌ای را در یک read/write سرور ادغام کن؛ invalidate UI tree را فراموش نکن.
+
+---
+
 ### #7 — ثبت کار در یادداشت می‌ماند ولی تاریخچه خالی بود [FIXED]
 **تاریخ:** 2026-07-01
 **ناحیه:** `client/src/lib/format.js` — `stripLogFromBody()`؛ `server/routes/item.js` — `POST /api/item/log`

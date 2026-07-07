@@ -2,16 +2,14 @@ import { useEffect, useState } from 'react';
 import { CircleCheck, CircleX } from 'lucide-react';
 import { api } from '../../api/client.js';
 
-/**
- * Top navigation bar. In RTL: brand/avatar on the RIGHT, connection status on the LEFT.
- * (UI Kit §4.1: header height 56px.)
- */
 export function TopBar() {
-  const [status, setStatus] = useState('checking'); // 'checking' | 'online' | 'offline'
+  const [status, setStatus] = useState('checking');
 
   useEffect(() => {
     let cancelled = false;
+
     const check = async () => {
+      if (document.visibilityState === 'hidden') return;
       try {
         await api.ping();
         if (!cancelled) setStatus('online');
@@ -19,17 +17,24 @@ export function TopBar() {
         if (!cancelled) setStatus('offline');
       }
     };
+
     check();
-    const id = setInterval(check, 15000); // re-check periodically
+    const id = setInterval(check, 15000);
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') check();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
     return () => {
       cancelled = true;
       clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, []);
 
   return (
     <header className="flex h-14 items-center justify-between rounded-b-pm-lg border-b border-pm-border bg-pm-bg-surface px-5">
-      {/* Right side (RTL start): brand */}
       <div className="flex items-center gap-2">
         <span className="flex h-8 w-8 items-center justify-center rounded-pm-md bg-pm-brand-subtle text-pm-brand">
           ◆
@@ -40,7 +45,6 @@ export function TopBar() {
         </div>
       </div>
 
-      {/* Left side (RTL end): connection status */}
       <div className="flex items-center gap-2 text-body-sm">
         {status === 'online' ? (
           <span className="inline-flex items-center gap-1.5 text-pm-feedback-success">
