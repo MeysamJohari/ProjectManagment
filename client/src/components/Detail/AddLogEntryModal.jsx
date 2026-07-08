@@ -1,22 +1,29 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '../ui/Modal.jsx';
 import { Button } from '../ui/Button.jsx';
-import { Textarea } from '../ui/Input.jsx';
+import { WorkEntryFields, isWorkEntryValid } from './WorkEntryFields.jsx';
 
-const NOTE_MIN = 3;
+const EMPTY = { title: '', description: '', link: '', status: undefined };
 
-/**
- * Modal for manually logging what was done on this task.
- */
 export function AddLogEntryModal({ open, onConfirm, onClose }) {
-  const [text, setText] = useState('');
+  const [values, setValues] = useState(EMPTY);
 
   useEffect(() => {
-    if (open) setText('');
+    if (open) setValues(EMPTY);
   }, [open]);
 
-  const trimmed = text.trim();
-  const valid = trimmed.length >= NOTE_MIN;
+  const valid = isWorkEntryValid(values);
+
+  const handleChange = (patch) => setValues((v) => ({ ...v, ...patch }));
+
+  const handleConfirm = () => {
+    if (!valid) return;
+    onConfirm({
+      title: values.title.trim(),
+      description: values.description.trim(),
+      link: values.link.trim() || undefined,
+    });
+  };
 
   return (
     <Modal
@@ -28,25 +35,16 @@ export function AddLogEntryModal({ open, onConfirm, onClose }) {
           <Button variant="secondary" onClick={onClose}>
             انصراف
           </Button>
-          <Button disabled={!valid} onClick={() => onConfirm(trimmed)}>
+          <Button disabled={!valid} onClick={handleConfirm}>
             ثبت در تاریخچه
           </Button>
         </>
       }
     >
-      <p className="mb-3 text-body-sm text-pm-text-secondary">
-        بنویس چه کاری انجام دادی — در نقشه‌ی تاریخچه به‌صورت یک مرحله‌ی جدید اضافه می‌شود.
+      <p className="mb-4 text-body-sm text-[var(--text-muted)]">
+        کار انجام‌شده را با عنوان و توضیح ثبت کن — در نقشه‌ی تاریخچه به‌صورت یک مرحله‌ی جدید اضافه می‌شود.
       </p>
-      <Textarea
-        autoFocus
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder="مثلاً: API لاگین را پیاده کردم و تست نوشتم"
-        className="min-h-[100px]"
-      />
-      <p className={`mt-1.5 text-caption ${valid ? 'text-pm-text-tertiary' : 'text-pm-feedback-warning'}`}>
-        {trimmed.length}/{NOTE_MIN} کاراکتر
-      </p>
+      <WorkEntryFields values={values} onChange={handleChange} />
     </Modal>
   );
 }

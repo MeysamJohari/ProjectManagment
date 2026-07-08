@@ -120,7 +120,20 @@ async function quickMeta(fileAbs) {
 
 function pickDisplayMeta(fm) {
   const out = {};
-  for (const k of ['title', 'type', 'status', 'priority', 'is_current', 'due_date', 'last_note', 'recurrence']) {
+  for (const k of [
+    'title',
+    'type',
+    'status',
+    'priority',
+    'is_current',
+    'due_date',
+    'last_note',
+    'recurrence',
+    'tags',
+    'estimate_minutes',
+    'completed_at',
+    'created_at',
+  ]) {
     if (k in fm) out[k] = fm[k];
   }
   return out;

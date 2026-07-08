@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import matter from 'gray-matter';
 import path from 'node:path';
 import { resolveDataPath, toRelPath, ensureDir } from './paths.js';
+import { clearLogSectionContent, findLogSectionRange } from './log.js';
 
 const NOW = () => new Date().toISOString();
 
@@ -116,5 +117,22 @@ export async function appendToLog(relPath, lines) {
   }
 
   await fs.writeFile(abs, matter.stringify(content, parsed.data), 'utf8');
+  return toRelPath(abs);
+}
+
+/**
+ * Clear the `## Log` section body (keep heading). Returns path or null.
+ * If no Log section exists, returns null without writing.
+ */
+export async function clearItemLog(relPath) {
+  const abs = resolveDataPath(relPath);
+  if (!existsSync(abs)) return null;
+
+  const parsed = matter(await fs.readFile(abs, 'utf8'));
+  const content = parsed.content || '';
+  if (!findLogSectionRange(content)) return null;
+
+  const next = clearLogSectionContent(content);
+  await fs.writeFile(abs, matter.stringify(next, parsed.data), 'utf8');
   return toRelPath(abs);
 }

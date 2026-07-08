@@ -23,12 +23,106 @@ timestamp: 2026-07-04T00:00:00+04:00
 
 **Status:** active
 
+## 2026-07-05 — History-Only Task Body; Structured Work Entries
+
+**Context:** Task notes duplicated what `LogTimeline` already captured. Users also needed to end a focus session without immediately starting a new one.
+
+**Decision:** Remove `TaskNotes` UI. Extend log format with `work:` entries (`title | description | optional link`). Add clear-focus flow via `PUT /api/current` without `path`. Pre-log markdown in existing files is preserved on disk.
+
+**Alternatives:** Keep notes and sync to log. Rejected as redundant UX.
+
+**Consequences:** Manual history uses `AddLogEntryModal` / `EndFocusModal` with shared `WorkEntryFields`. Legacy `note:` entries still parse and display.
+
+**Status:** active
+
+## 2026-07-07 — Theme Toggle via CSS Variables
+
+**Context:** UI appeared dark on Windows/Chrome without code changes; v1 was light-only with no `color-scheme` guard. User requested a manual light/dark toggle, not a forced revert to light.
+
+**Decision:** Move PM color tokens to CSS variables in `index.css`. Tailwind `pm.*` maps to `var(--pm-*)`. Toggle in `TopBar` sets class `.dark` on `<html>` and persists `pm-theme` in `localStorage`. Default remains light; `:root { color-scheme: light }` blocks browser auto-dark.
+
+**Alternatives:** Per-component `dark:` Tailwind classes only. Rejected — too many touch points for static hex palette.
+
+**Consequences:** All surfaces follow theme via variables; `bg-white` replaced with `bg-pm-bg-surface` where found.
+
+**Status:** active
+
+## 2026-07-07 — Resizable Sidebar + Mobile Drawer
+
+**Context:** Creating a folder collapsed the tree and kicked the user out of inline add mode. User also wanted resizable sidebar and mobile hamburger menu.
+
+**Decision:** Persist `expandedTreePaths` in Zustand. Refetch tree without full-page skeleton. Desktop sidebar **21vw**; mobile drawer **80vw** from `right-0` + TopBar hamburger + backdrop. `useIsDesktop` splits render paths.
+
+**Alternatives:** Pixel resize with localStorage. Replaced by fixed viewport percentages per user request.
+
+**Alternatives:** Keep local open state and lift only on create. Rejected — any tree remount still loses state.
+
+**Consequences:** `TreeNode` reads expand state from store; `useTree` only shows skeleton on first load.
+
+**Status:** active
+
+## 2026-07-07 — Neumorphic Dashboard UI Migration
+
+**Context:** PM UI Kit used flat cards, borders, and purple brand. User requested full visual rewrite with the `neumorphic-dashboard-ui` skill while preserving all app behavior.
+
+**Decision:** Migrate client to Tailwind v4 + neumorphic tokens (`neu-tokens/theme/components.css`). Replace `lucide-react` with Font Awesome 6 (`Icon.jsx`). Keep `data-theme` + `pm-theme` for light/dark. No server/API/store logic changes.
+
+**Alternatives:** Partial token swap on Tailwind v3. Rejected — skill canonical path is Tailwind v4.
+
+**Consequences:** `pm-ui-kit.md` superseded for visuals; `knowledge/ui/design-system.md` points to neumorphic skill. Status/priority badges use `badge soft-*` classes.
+
+**Status:** active
+
+## 2026-07-07 — Phase C: Task Depth + Collapsible Sidebar
+
+**Decision:** Checklist as `## Checklist` markdown section (not frontmatter). Tag filter client-side on tree meta. Command palette client-only (Ctrl+K). Kanban uses existing `POST /api/item` status change (server appends log). Desktop sidebar collapses to 72px icon rail; tree hidden when collapsed; state in `pm-sidebar-collapsed`.
+
+**Status:** active
+
+## 2026-07-07 — Shared Log/Time Engine + Performance Measurement (Roadmap Phase A)
+
+**Context:** The app captured focus start/stop timestamps in `## Log` but never computed durations. `parseLogLine` was hand-mirrored in `server/lib/log.js` and `client/src/lib/format.js` (drift risk, KNOWN_ISSUES rule J). No time measurement, no analytics, no tests.
+
+**Decision:** Introduce a repo-root `shared/` ESM module as the single source of truth:
+- `shared/log.js` — line builders + parser + `findLogSectionRange`/`parseLogFromBody`. Server re-exports it; client imports via Vite alias `@shared`.
+- `shared/duration.js` — focus **session/duration engine** (`computeSessions`, `totalFocusMs`, `attributeMsByDay`, `openSessionSince`, `formatClock`, `formatDurationMs`).
+- `shared/__tests__/*` — `node --test shared/` (root `npm test`). Root `package.json` is now `type: module`.
+- `server/lib/stats.js` + `GET /api/stats?days=|from=&to=` — aggregates time per day/project/tag/task, sessions, streak, context-switches, peak hour, estimate-vs-actual.
+- Additive frontmatter: `due_date`, `tags[]`, `estimate_minutes`, `completed_at` (auto-set on status→done).
+
+**Consequences:** Log parsing can no longer drift. Analytics unlocked. `pickDisplayMeta` carries the new fields.
+
+**Status:** active
+
+## 2026-07-07 — Time Management UI + Jalali (Roadmap Phase B)
+
+**Decision:** Dates render in **Jalali** via `Intl('fa-IR')` (`formatDateTime`, `formatJalali`, `formatJalaliShort`, `dueLabel`, `dueDaysDiff`). `GET /api/today` now returns `{ current(+since), overdue, today, upcoming }` buckets (due within 7 days). `FrontmatterEditor` gains due date, time estimate, and tags. Live focus timer in `CurrentBanner`/Today hero via `useNow` + `LiveClock` (fed by `current.since`). Client-only **Pomodoro** (`PomodoroCard`, localStorage `pm-pomodoro`).
+
+**Status:** active
+
+## 2026-07-07 — Insights Dashboard (Roadmap Phase D1)
+
+**Decision:** New `insights` view (`InsightsView` + `useStats`) with neumorphic bar charts (inline concave-track + gradient fill, no chart lib per skill). **KPI row (2026-07-07 refresh):** tasks done in range, work log entries, active tasks, streak days, total tasks, backlog — not focus-time averages. Streak counts days with any activity (work entry, completion, or focus). Range selector 7/30/90. Nav item in `Sidebar`; `App.jsx` routes by `view` enum.
+
+**Status:** active
+
+## 2026-07-08 — Functional UX batch
+
+**Context:** Users needed to abandon focus without logging, see/edit work entries in history, pick due dates in Jalali, browse projects as a catalog, and hard-reset mistaken focus time.
+
+**Decision:**
+- `skip_log` on clear-focus; pencil edit for log lines (no raw editor); vendor Jalali datepicker for `due_date` (Gregorian storage); Projects catalog with grid/list + start-work; `POST /api/stats/reset` clears `## Log` on disk.
+
+**Consequences:** Agents must clear client logDraft after server focus mutations; reset is destructive and irreversible.
+
+**Status:** active
+
 ## Existing Durable Decisions
 
 - `DATA_DIR = ./data` inside the project.
 - `data/` is ignored by the code repository and has its own git repository.
 - Server uses ESM.
-- `parseLogLine` exists on both server and client and must stay mirrored.
+- Log format lives only in `shared/log.js` (server/client import it).
 - Seed sample files are one-shot.
 - Vite reads root `.env` with `loadEnv(mode, '..', '')`.
 - Dev API calls use same-origin `/api`; production can use `VITE_API_URL`.

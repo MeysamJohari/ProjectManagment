@@ -4,9 +4,9 @@ import fsSync from 'node:fs';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import matter from 'gray-matter';
-import { readItem, writeItem, appendToLog } from '../lib/files.js';
+import { readItem, writeItem, appendToLog, patchFrontmatter } from '../lib/files.js';
 import { resolveDataPath, toRelPath } from '../lib/paths.js';
-import { statusChangeLine, noteLine } from '../lib/log.js';
+import { statusChangeLine, noteLine, workEntryLine } from '../lib/log.js';
 import { autoCommit } from '../lib/backup.js';
 import { setFolderOrder } from '../lib/treeOrder.js';
 
@@ -29,20 +29,43 @@ itemRouter.get('/item', async (req, res) => {
 });
 
 // ── POST /api/item/log ──────────────────────────────────────────────────
-// Append a manual work-note line to the task's ## Log section.
+// Append a manual work entry to the task's ## Log section.
+// Body: { path, title?, description?, link?, text?, status? }
+// Legacy: `text` only → note: line. Structured: title (+ optional description, link).
 itemRouter.post('/item/log', async (req, res) => {
-  const { path: relPath, text } = req.body || {};
+  const { path: relPath, title, description, link, text, status } = req.body || {};
   if (!relPath) return res.status(400).json({ error: 'Missing "path" in body' });
-  const trimmed = String(text ?? '').trim();
-  if (trimmed.length < 3) {
-    return res.status(400).json({ error: 'Note text is too short (min 3 characters)' });
+
+  const trimmedTitle = String(title ?? '').trim();
+  const trimmedText = String(text ?? '').trim();
+  const trimmedDesc = String(description ?? '').trim();
+
+  let logLine;
+  if (trimmedTitle.length >= 3) {
+    logLine = workEntryLine({ title: trimmedTitle, description: trimmedDesc, link });
+  } else if (trimmedText.length >= 3) {
+    logLine = noteLine(trimmedText);
+  } else {
+    return res.status(400).json({ error: 'Title or text is too short (min 3 characters)' });
   }
 
   try {
     if (!existsSync(resolveDataPath(relPath))) {
       return res.status(404).json({ error: 'Not found', path: relPath });
     }
-    await appendToLog(relPath, [noteLine(trimmed)]);
+
+    const existing = await readItem(relPath);
+    const oldStatus = existing?.frontmatter?.status;
+
+    await appendToLog(relPath, [logLine]);
+
+    if (status && oldStatus && oldStatus !== status) {
+      await patchFrontmatter(relPath, { status });
+      await appendToLog(relPath, [statusChangeLine(oldStatus, status)]);
+    } else if (status && !oldStatus) {
+      await patchFrontmatter(relPath, { status });
+    }
+
     const item = await readItem(relPath);
     autoCommit(`${relPath} work logged`);
     res.json(item);
@@ -85,6 +108,12 @@ itemRouter.post('/item', async (req, res) => {
     const newStatus = frontmatter.status;
     const statusChanged =
       newStatus !== undefined && oldStatus !== undefined && newStatus !== oldStatus;
+
+    // Auto-manage completed_at when entering/leaving the "done" status.
+    if (newStatus !== undefined && newStatus !== oldStatus) {
+      if (newStatus === 'done') frontmatter.completed_at = new Date().toISOString();
+      else if (oldStatus === 'done') frontmatter.completed_at = null;
+    }
 
     // 1. Write the file (frontmatter merge + body replace).
     let item = await writeItem(relPath, frontmatter, body);

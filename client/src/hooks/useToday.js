@@ -25,7 +25,9 @@ export function useToday() {
 
   return {
     current: data?.current ?? null,
-    tasks: data?.tasks ?? [],
+    overdue: data?.overdue ?? [],
+    today: data?.today ?? [],
+    upcoming: data?.upcoming ?? [],
     loading,
     error: error instanceof ApiError ? error : null,
     refresh,

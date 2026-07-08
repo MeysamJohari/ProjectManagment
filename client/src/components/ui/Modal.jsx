@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { X } from 'lucide-react';
+import { Icon } from './Icon.jsx';
 
 /** RTL modal: primary action on the right. Closes on overlay click + Esc. */
 export function Modal({ open, onClose, title, children, footer, maxWidth = 'max-w-lg' }) {
@@ -23,30 +23,21 @@ export function Modal({ open, onClose, title, children, footer, maxWidth = 'max-
       aria-modal="true"
       aria-label={title}
     >
-      <div
-        className="absolute inset-0 bg-slate-900/40 backdrop-blur-[1px]"
-        onClick={onClose}
-      />
-      <div
-        className={`relative w-full ${maxWidth} animate-[fadeIn_120ms_ease-out] rounded-pm-xl bg-pm-bg-surface shadow-pm-lg`}
-      >
-        <div className="flex items-center justify-between border-b border-pm-border px-5 py-3">
-          <h3 className="text-title text-pm-text-primary">{title}</h3>
+      <div className="neu-overlay absolute inset-0" onClick={onClose} />
+      <div className={`neu-convex modal-shell relative w-full ${maxWidth}`}>
+        <div className="modal-header">
+          <h3 className="text-title text-[var(--accent-navy)]">{title}</h3>
           <button
+            type="button"
             onClick={onClose}
-            className="rounded-pm-sm p-1 text-pm-text-tertiary hover:bg-pm-bg-subtle hover:text-pm-text-primary"
+            className="neu-btn nav-icon-btn focus-ring"
             aria-label="بستن"
           >
-            <X size={18} />
+            <Icon name="times" size={16} />
           </button>
         </div>
-        <div className="px-5 py-4">{children}</div>
-        {footer && (
-          // In RTL, justify-end puts the primary button on the right.
-          <div className="flex justify-end gap-2 border-t border-pm-border px-5 py-3">
-            {footer}
-          </div>
-        )}
+        <div className="modal-body">{children}</div>
+        {footer && <div className="modal-footer">{footer}</div>}
       </div>
     </div>
   );

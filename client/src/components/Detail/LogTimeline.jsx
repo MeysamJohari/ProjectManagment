@@ -1,41 +1,39 @@
 import { useMemo, useState } from 'react';
 import {
-  History,
-  ArrowLeft,
-  Play,
-  Square,
-  PenLine,
-  ChevronDown,
-  ChevronUp,
-} from 'lucide-react';
-import {
   parseLogFromBody,
   extractLogRawText,
   formatDateTime,
   appendLogLine,
   noteLogPayload,
+  workLogPayload,
   buildBodyWithLog,
   stripLogFromBody,
+  replaceLogLineAt,
 } from '../../lib/format.js';
+import { focusStopLine, noteLine } from '@shared/log.js';
 import { STATUS } from '../../lib/constants.js';
 import { EmptyState } from '../ui/Feedback.jsx';
 import { Button } from '../ui/Button.jsx';
-import { Textarea } from '../ui/Input.jsx';
+import { Icon } from '../ui/Icon.jsx';
 import { LogEventModal } from './LogEventModal.jsx';
 import { AddLogEntryModal } from './AddLogEntryModal.jsx';
+import { EditLogEntryModal } from './EditLogEntryModal.jsx';
 
-/**
- * Interactive activity roadmap: clickable milestone cards + manual log editing.
- * RTL spine on the right (UI Kit §5.8).
- */
-export function LogTimeline({ body, notes, logRawText, onLogChange, onAddWork }) {
+function canEditEvent(ev) {
+  if (!ev) return false;
+  if (ev.kind === 'work' || ev.kind === 'note') return true;
+  if (ev.kind === 'focus' && ev.action === 'stopped') return true;
+  return false;
+}
+
+export function LogTimeline({ body, logRawText, onLogChange, onAddWork, variant = 'inline' }) {
+  const isSide = variant === 'side';
   const [selected, setSelected] = useState(null);
   const [addOpen, setAddOpen] = useState(false);
-  const [editOpen, setEditOpen] = useState(false);
-  const [editDraft, setEditDraft] = useState('');
+  const [editing, setEditing] = useState(null);
 
   const effectiveLog = logRawText ?? extractLogRawText(body);
-  const effectiveBody = buildBodyWithLog(notes ?? stripLogFromBody(body), effectiveLog);
+  const effectiveBody = buildBodyWithLog(stripLogFromBody(body), effectiveLog);
 
   const events = useMemo(() => {
     const parsed = parseLogFromBody(effectiveBody);
@@ -47,127 +45,122 @@ export function LogTimeline({ body, notes, logRawText, onLogChange, onAddWork })
     }));
   }, [effectiveBody, effectiveLog]);
 
-  const handleAddEntry = (text) => {
+  const handleAddEntry = (entry) => {
     setAddOpen(false);
     if (onAddWork) {
-      onAddWork(text);
+      onAddWork(entry);
       return;
     }
+    const text = entry.description ? `${entry.title}: ${entry.description}` : entry.title;
     const next = appendLogLine(effectiveLog, noteLogPayload(text));
     onLogChange?.(next);
   };
 
-  const openRawEditor = () => {
-    setEditDraft(effectiveLog);
-    setEditOpen(true);
+  const handleEditSave = (patch) => {
+    if (!editing) return;
+    let payload;
+    if (patch.kind === 'work') {
+      payload = workLogPayload({
+        title: patch.title,
+        description: patch.description,
+        link: patch.link,
+      });
+    } else if (patch.kind === 'focus_stop') {
+      payload = focusStopLine(patch.text);
+    } else {
+      payload = noteLine(patch.text);
+    }
+    const next = replaceLogLineAt(effectiveLog, editing.index, payload);
+    setEditing(null);
+    onLogChange?.(next);
   };
 
-  const saveRawEditor = () => {
-    onLogChange?.(editDraft.trimEnd());
-    setEditOpen(false);
-  };
-
-  if (events.length === 0 && !editOpen) {
-    return (
-      <div>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-label text-pm-text-secondary">تاریخچه</p>
-          <div className="flex gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setAddOpen(true)}>
-              <PenLine size={14} />
-              ثبت کار
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => (editOpen ? setEditOpen(false) : openRawEditor())}>
-              ویرایش دستی
-            </Button>
-          </div>
-        </div>
-        <div className="py-4">
-          <EmptyState
-            icon={History}
-            title="هنوز رویدادی ثبت نشده"
-            description="تغییر وضعیت، سوییچ تمرکز یا «ثبت کار» اولین مرحله را اضافه می‌کند."
-          />
-        </div>
-        <AddLogEntryModal open={addOpen} onConfirm={handleAddEntry} onClose={() => setAddOpen(false)} />
-        {editOpen && (
-          <RawLogEditor
-            value={editDraft}
-            onChange={setEditDraft}
-            onSave={saveRawEditor}
-            onCancel={() => setEditOpen(false)}
-          />
-        )}
-      </div>
-    );
-  }
-
-  // Oldest → newest for roadmap (bottom = latest).
   const ordered = [...events];
 
   return (
-    <div>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-label text-pm-text-secondary">تاریخچه</p>
-        <div className="flex gap-2">
-          <Button variant="secondary" size="sm" onClick={() => setAddOpen(true)}>
-            <PenLine size={14} />
-            ثبت کار
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => (editOpen ? setEditOpen(false) : openRawEditor())}>
-            {editOpen ? (
-              <>
-                <ChevronUp size={14} />
-                بستن ویرایش
-              </>
-            ) : (
-              <>
-                <ChevronDown size={14} />
-                ویرایش دستی
-              </>
-            )}
-          </Button>
-        </div>
+    <div className={isSide ? 'flex min-h-0 flex-1 flex-col' : undefined}>
+      <div className={isSide ? 'shrink-0' : 'mb-3'}>
+        <p className="text-label text-[var(--text-muted)]">تاریخچه</p>
       </div>
 
-      <div className="pr-1">
-        <ol className="relative mr-2 border-r-2 border-pm-border pr-4">
-          {ordered.map((ev, i) => (
-            <li key={`${ev.timestamp}-${i}`} className="relative mb-4 last:mb-0">
-              <span
-                className={`absolute -right-[calc(0.5rem+7px)] top-4 flex h-3.5 w-3.5 items-center justify-center rounded-full ring-4 ring-white ${
-                  ev.kind === 'focus'
-                    ? 'bg-pm-brand'
-                    : ev.kind === 'note'
-                      ? 'bg-pm-chart-2'
-                      : ev.kind === 'status'
-                        ? 'bg-pm-chart-3'
-                        : 'bg-pm-text-tertiary'
-                }`}
-              />
-              <button
-                type="button"
-                onClick={() => setSelected(ev)}
-                className="group w-full rounded-pm-md border border-pm-border bg-pm-bg-surface p-3 text-right shadow-pm-sm transition-all hover:border-pm-brand/40 hover:bg-pm-brand-subtle/30 hover:shadow-pm-md focus:outline-none focus-visible:ring-2 focus-visible:ring-pm-brand/30"
-              >
-                <EventCard ev={ev} isLatest={i === ordered.length - 1} />
-              </button>
-            </li>
-          ))}
-        </ol>
+      <div
+        className={
+          isSide
+            ? 'min-h-0 flex-1 overflow-y-auto pr-1 lg:max-h-[calc(100vh-14rem)]'
+            : undefined
+        }
+      >
+        {events.length === 0 ? (
+          <div className="py-4">
+            <EmptyState
+              icon="history"
+              title="هنوز رویدادی ثبت نشده"
+              description="تغییر وضعیت، سوییچ تمرکز یا «ثبت کار» اولین مرحله را اضافه می‌کند."
+            />
+          </div>
+        ) : (
+          <div className="pr-1">
+            <ol className="timeline-spine">
+              {ordered.map((ev, i) => (
+                <li key={`${ev.timestamp}-${i}`} className="relative mb-4 last:mb-0">
+                  <span
+                    className={`timeline-dot ${
+                      ev.kind === 'focus'
+                        ? 'focus'
+                        : ev.kind === 'note' || ev.kind === 'work'
+                          ? 'note'
+                          : ev.kind === 'status'
+                            ? 'status'
+                            : ''
+                    }`}
+                  />
+                  <div className="neu-flat timeline-card relative">
+                    <button
+                      type="button"
+                      onClick={() => setSelected(ev)}
+                      className="w-full pe-10 text-right focus-ring rounded-[inherit]"
+                    >
+                      <EventCard ev={ev} isLatest={i === ordered.length - 1} />
+                    </button>
+                    {canEditEvent(ev) && (
+                      <button
+                        type="button"
+                        title="ویرایش"
+                        aria-label="ویرایش"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditing(ev);
+                        }}
+                        className="absolute left-2 top-2 rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg)] hover:text-[var(--accent-blue)] focus-ring"
+                      >
+                        <Icon name="pencil" size={14} />
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
       </div>
 
-      {editOpen && (
-        <RawLogEditor
-          value={editDraft}
-          onChange={setEditDraft}
-          onSave={saveRawEditor}
-          onCancel={() => setEditOpen(false)}
-        />
-      )}
+      <div
+        className={`flex flex-wrap justify-end gap-2 pt-3 ${isSide ? 'mt-3 shrink-0' : 'mt-4'}`}
+      >
+        <Button variant="secondary" size="sm" onClick={() => setAddOpen(true)}>
+          <Icon name="penLine" size={14} />
+          ثبت کار
+        </Button>
+      </div>
 
       <LogEventModal event={selected} open={!!selected} onClose={() => setSelected(null)} />
       <AddLogEntryModal open={addOpen} onConfirm={handleAddEntry} onClose={() => setAddOpen(false)} />
+      <EditLogEntryModal
+        open={!!editing}
+        event={editing}
+        onConfirm={handleEditSave}
+        onClose={() => setEditing(null)}
+      />
     </div>
   );
 }
@@ -179,94 +172,66 @@ function EventCard({ ev, isLatest }) {
     return (
       <>
         <div className="flex items-center justify-between gap-2">
-          <span className="text-body-sm font-medium text-pm-text-primary">تغییر وضعیت</span>
-          {isLatest && (
-            <span className="rounded-full bg-pm-brand-subtle px-2 py-0.5 text-caption text-pm-brand">
-              آخرین
-            </span>
-          )}
+          <span className="text-body-sm font-medium text-[var(--text-dark)]">تغییر وضعیت</span>
+          {isLatest && <span className="badge soft-blue">آخرین</span>}
         </div>
-        <div className="mt-1 flex items-center gap-1.5 text-body-sm text-pm-text-secondary">
+        <div className="mt-1 flex items-center gap-1.5 text-body-sm text-[var(--text-muted)]">
           <span>{from}</span>
-          <ArrowLeft size={13} className="shrink-0 text-pm-text-tertiary" />
-          <span className="font-medium text-pm-text-primary">{to}</span>
+          <Icon name="arrowLeft" size={12} />
+          <span className="font-medium text-[var(--text-dark)]">{to}</span>
         </div>
-        <p className="mt-1.5 text-caption text-pm-text-tertiary pm-ltr">{formatDateTime(ev.timestamp)}</p>
+        <p className="mt-1.5 text-caption text-[var(--text-faint)] num">{formatDateTime(ev.timestamp)}</p>
       </>
     );
   }
 
   if (ev.kind === 'focus') {
     const started = ev.action === 'started';
-    const Icon = started ? Play : Square;
     return (
       <>
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-body-sm font-medium text-pm-brand">
-            <Icon size={14} />
+          <div className="flex items-center gap-1.5 text-body-sm font-medium text-[var(--accent-blue)]">
+            <Icon name={started ? 'play' : 'square'} size={14} />
             {started ? 'شروع تمرکز' : 'توقف تمرکز'}
           </div>
-          {isLatest && (
-            <span className="rounded-full bg-pm-brand-subtle px-2 py-0.5 text-caption text-pm-brand">
-              آخرین
-            </span>
-          )}
+          {isLatest && <span className="badge soft-blue">آخرین</span>}
         </div>
         {!started && ev.note && (
-          <p className="mt-1.5 line-clamp-2 text-body-sm text-pm-text-secondary">«{ev.note}»</p>
+          <p className="mt-1.5 line-clamp-3 whitespace-pre-wrap text-body-sm text-[var(--text-muted)]">
+            «{ev.note}»
+          </p>
         )}
-        <p className="mt-1.5 text-caption text-pm-text-tertiary pm-ltr">{formatDateTime(ev.timestamp)}</p>
+        <p className="mt-1.5 text-caption text-[var(--text-faint)] num">{formatDateTime(ev.timestamp)}</p>
       </>
     );
   }
 
-  if (ev.kind === 'note') {
+  if (ev.kind === 'note' || ev.kind === 'work') {
     return (
       <>
         <div className="flex items-center justify-between gap-2">
-          <span className="text-body-sm font-medium text-pm-text-primary">کار انجام‌شده</span>
-          {isLatest && (
-            <span className="rounded-full bg-pm-brand-subtle px-2 py-0.5 text-caption text-pm-brand">
-              آخرین
-            </span>
-          )}
+          <span className="text-body-sm font-medium text-[var(--text-dark)]">
+            {ev.kind === 'work' ? ev.title || 'کار انجام‌شده' : 'کار انجام‌شده'}
+          </span>
+          {isLatest && <span className="badge soft-blue">آخرین</span>}
         </div>
-        <p className="mt-1.5 line-clamp-3 text-body-sm text-pm-text-secondary">{ev.text}</p>
-        <p className="mt-1.5 text-caption text-pm-text-tertiary pm-ltr">{formatDateTime(ev.timestamp)}</p>
+        <p className="mt-1.5 line-clamp-4 whitespace-pre-wrap text-body-sm text-[var(--text-muted)]">
+          {ev.kind === 'work' ? ev.description : ev.text}
+        </p>
+        {ev.kind === 'work' && ev.link && (
+          <p className="mt-1 truncate text-caption text-[var(--accent-blue)] num" dir="ltr">
+            {ev.link}
+          </p>
+        )}
+        <p className="mt-1.5 text-caption text-[var(--text-faint)] num">{formatDateTime(ev.timestamp)}</p>
       </>
     );
   }
 
   return (
     <>
-      <p className="text-body-sm text-pm-text-primary">{ev.text || 'رویداد'}</p>
-      <p className="mt-1 text-caption text-pm-text-tertiary pm-ltr">{formatDateTime(ev.timestamp)}</p>
+      <p className="text-body-sm text-[var(--text-dark)]">{ev.text || 'رویداد'}</p>
+      <p className="mt-1 text-caption text-[var(--text-faint)] num">{formatDateTime(ev.timestamp)}</p>
     </>
-  );
-}
-
-function RawLogEditor({ value, onChange, onSave, onCancel }) {
-  return (
-    <div className="mt-4 rounded-pm-md border border-pm-border bg-pm-bg-muted/40 p-3">
-      <p className="mb-2 text-label text-pm-text-secondary">ویرایش دستی لاگ</p>
-      <p className="mb-2 text-caption text-pm-text-tertiary">
-        هر خط با «- timestamp | …» — می‌توانید خط اشتباه را پاک کنید یا خط جدید اضافه کنید.
-      </p>
-      <Textarea
-        dir="ltr"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="min-h-[140px] font-mono text-body-sm leading-relaxed pm-ltr"
-        spellCheck={false}
-      />
-      <div className="mt-2 flex justify-end gap-2">
-        <Button variant="secondary" size="sm" onClick={onCancel}>
-          انصراف
-        </Button>
-        <Button size="sm" onClick={onSave}>
-          اعمال ویرایش
-        </Button>
-      </div>
-    </div>
   );
 }

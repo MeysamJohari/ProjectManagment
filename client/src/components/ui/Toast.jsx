@@ -1,46 +1,44 @@
-import { CheckCircle2, AlertTriangle, XCircle, Info, X } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore.js';
+import { Icon } from './Icon.jsx';
 
 const ICONS = {
-  success: CheckCircle2,
-  warning: AlertTriangle,
-  error: XCircle,
-  info: Info,
+  success: 'checkCircle',
+  warning: 'alertTriangle',
+  error: 'xCircle',
+  info: 'info',
 };
 
-const STYLES = {
-  success: 'text-pm-feedback-success',
-  warning: 'text-pm-feedback-warning',
-  error: 'text-pm-feedback-error',
-  info: 'text-pm-brand',
+const COLORS = {
+  success: 'var(--accent-green)',
+  warning: 'var(--accent-orange)',
+  error: 'var(--accent-red)',
+  info: 'var(--accent-blue)',
 };
 
-// UI Kit §5.10: toasts live in the TOP-LEFT corner (RTL).
 export function ToastHost() {
   const toasts = useAppStore((s) => s.toasts);
   const dismiss = useAppStore((s) => s.dismissToast);
 
   return (
     <div className="fixed left-4 top-4 z-[60] flex w-80 flex-col gap-2">
-      {toasts.map((t) => {
-        const Icon = ICONS[t.type] || Info;
-        return (
-          <div
-            key={t.id}
-            className="flex items-start gap-2 rounded-pm-md bg-pm-bg-surface px-4 py-3 text-body-sm text-pm-text-primary shadow-pm-md border border-pm-border"
-          >
-            <Icon size={18} className={`mt-0.5 shrink-0 ${STYLES[t.type] || STYLES.info}`} />
-            <span className="flex-1">{t.message}</span>
-            <button
-              onClick={() => dismiss(t.id)}
-              className="text-pm-text-tertiary hover:text-pm-text-primary"
-              aria-label="بستن"
-            >
-              <X size={14} />
-            </button>
+      {toasts.map((t) => (
+        <div key={t.id} className="notif-item">
+          <div className="neu-flat notif-ico" style={{ color: COLORS[t.type] || COLORS.info }}>
+            <Icon name={ICONS[t.type] || ICONS.info} />
           </div>
-        );
-      })}
+          <div className="notif-body flex-1">
+            <p>{t.message}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => dismiss(t.id)}
+            className="neu-btn tree-icon-btn text-[var(--text-faint)]"
+            aria-label="بستن"
+          >
+            <Icon name="times" size={12} />
+          </button>
+        </div>
+      ))}
     </div>
   );
 }

@@ -1,4 +1,16 @@
-// Persian-friendly formatting + Log parsing helpers (client-side).
+// Persian-friendly formatting helpers (client-side).
+// Log parsing/building comes from the shared module (single source of truth,
+// mirrors the server — see AGENT.md §3.9 / KNOWN_ISSUES rule J).
+import {
+  parseLogLine,
+  parseLogFromBody,
+  findLogSectionRange,
+  noteLine,
+  workEntryLine,
+  replaceLogLineAt,
+} from '@shared/log.js';
+
+export { parseLogLine, parseLogFromBody, replaceLogLineAt };
 
 const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
 
@@ -7,17 +19,102 @@ export function toFa(value) {
   return String(value ?? '').replace(/[0-9]/g, (d) => FA_DIGITS[Number(d)]);
 }
 
-/** Format an ISO timestamp for display: «۱۴:۳۰ — ۱۴۰۴/۰۴/۰۱» (Fa digits). */
+// ── Jalali (Persian calendar) formatting via Intl ──────────────────────────
+const jDate = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium' });
+const jDateTime = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' });
+const jShort = new Intl.DateTimeFormat('fa-IR', { month: 'short', day: 'numeric' });
+
+/** Format an ISO timestamp as Jalali date + time: «۱ تیر ۱۴۰۴، ۱۴:۳۰». */
 export function formatDateTime(iso) {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mi = String(d.getMinutes()).padStart(2, '0');
-  return `${toFa(hh)}:${toFa(mi)} — ${toFa(yyyy)}/${toFa(mm)}/${toFa(dd)}`;
+  return jDateTime.format(d);
+}
+
+/** Format an ISO/date string as a Jalali date only: «۱ تیر ۱۴۰۴». */
+export function formatJalali(iso) {
+  if (!iso) return '';
+  const d = toDate(iso);
+  if (!d) return iso;
+  return jDate.format(d);
+}
+
+/** Short Jalali date «۱ تیر» for compact chips/axes. */
+export function formatJalaliShort(iso) {
+  if (!iso) return '';
+  const d = toDate(iso);
+  if (!d) return iso;
+  return jShort.format(d);
+}
+
+/** Parse an ISO datetime or a plain YYYY-MM-DD (as local date). */
+function toDate(value) {
+  if (!value) return null;
+  const s = String(value);
+  const dateOnly = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const d = dateOnly
+    ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
+    : new Date(s);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function startOfLocalDay(d) {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  return x;
+}
+
+/** Whole-day difference between a due date and today (negative = overdue). */
+export function dueDaysDiff(dueDate, now = new Date()) {
+  const d = toDate(dueDate);
+  if (!d) return null;
+  const a = startOfLocalDay(d).getTime();
+  const b = startOfLocalDay(now).getTime();
+  return Math.round((a - b) / 86400000);
+}
+
+/**
+ * Human, RTL-friendly due label + tone.
+ * tone ∈ 'overdue' | 'today' | 'soon' | 'normal'
+ */
+export function dueLabel(dueDate, now = new Date()) {
+  const diff = dueDaysDiff(dueDate, now);
+  if (diff === null) return null;
+  if (diff < 0) {
+    const n = Math.abs(diff);
+    return { text: n === 1 ? 'دیروز' : `${toFa(n)} روز گذشته`, tone: 'overdue', diff };
+  }
+  if (diff === 0) return { text: 'امروز', tone: 'today', diff };
+  if (diff === 1) return { text: 'فردا', tone: 'soon', diff };
+  if (diff <= 7) return { text: `${toFa(diff)} روز مانده`, tone: 'soon', diff };
+  return { text: formatJalaliShort(dueDate), tone: 'normal', diff };
+}
+
+function faCount(n, singular, plural) {
+  if (n === 1) return `یک ${singular}`;
+  return `${toFa(n)} ${plural}`;
+}
+
+/** Persian, human-readable duration from milliseconds. */
+export function formatDurationFa(ms) {
+  if (!ms || ms < 0) return '۰';
+  const totalMin = Math.floor(ms / 60000);
+  if (totalMin < 1) return 'کمتر از یک دقیقه';
+
+  const days = Math.floor(totalMin / (60 * 24));
+  const hours = Math.floor((totalMin % (60 * 24)) / 60);
+  const minutes = totalMin % 60;
+
+  const parts = [];
+  if (days > 0) parts.push(faCount(days, 'روز', 'روز'));
+  if (hours > 0) parts.push(faCount(hours, 'ساعت', 'ساعت'));
+  if (minutes > 0) parts.push(faCount(minutes, 'دقیقه', 'دقیقه'));
+
+  if (parts.length === 0) return 'کمتر از یک دقیقه';
+  if (parts.length === 1) return parts[0];
+  if (parts.length === 2) return `${parts[0]} و ${parts[1]}`;
+  return `${parts[0]}، ${parts[1]} و ${parts[2]}`;
 }
 
 /** Short time only: «۱۴:۳۰». */
@@ -28,64 +125,6 @@ export function formatTime(iso) {
   const hh = String(d.getHours()).padStart(2, '0');
   const mi = String(d.getMinutes()).padStart(2, '0');
   return `${toFa(hh)}:${toFa(mi)}`;
-}
-
-/**
- * Parse a single Log line into a structured event.
- * Mirrors server/lib/log.js parseLogLine — keep in sync.
- */
-export function parseLogLine(rawLine) {
-  const line = String(rawLine).replace(/^[-•]\s*/, '').trim();
-  if (!line) return null;
-
-  const pipeIdx = line.indexOf('|');
-  if (pipeIdx === -1) return null;
-
-  const timestamp = line.slice(0, pipeIdx).trim();
-  const rest = line.slice(pipeIdx + 1).trim();
-
-  let m;
-  if ((m = rest.match(/^status:\s*(\w+)\s*→\s*(\w+)$/))) {
-    return { timestamp, kind: 'status', from: m[1], to: m[2] };
-  }
-  if ((m = rest.match(/^focus:\s*started$/))) {
-    return { timestamp, kind: 'focus', action: 'started' };
-  }
-  if ((m = rest.match(/^focus:\s*stopped\s*\|\s*"(.*)"$/))) {
-    return { timestamp, kind: 'focus', action: 'stopped', note: m[1] };
-  }
-  if ((m = rest.match(/^note:\s*"(.*)"$/))) {
-    return { timestamp, kind: 'note', text: m[1] };
-  }
-  return { timestamp, kind: 'unknown', text: rest };
-}
-
-/**
- * Locate the `## Log` section in a body string.
- * Avoids `$` with the `m` flag (which matches end-of-line, not end-of-string).
- */
-function findLogSectionRange(body) {
-  if (!body) return null;
-  const headingRe = /^##\s+Log\b[^\n]*$/m;
-  const match = headingRe.exec(body);
-  if (!match) return null;
-
-  const start = match.index;
-  let contentStart = start + match[0].length;
-  if (body[contentStart] === '\n') contentStart += 1;
-
-  const rest = body.slice(contentStart);
-  const nextHeading = rest.search(/^##\s+/m);
-  const end = nextHeading === -1 ? body.length : contentStart + nextHeading;
-  return { start, contentStart, end };
-}
-
-/** Extract the `## Log` block from a body string and return parsed events. */
-export function parseLogFromBody(body) {
-  const range = findLogSectionRange(body);
-  if (!range) return [];
-  const raw = body.slice(range.contentStart, range.end);
-  return raw.split('\n').map(parseLogLine).filter(Boolean);
 }
 
 /** Strip the `## Log` section from a body string (for task notes). */
@@ -103,23 +142,14 @@ export function extractLogRawText(body) {
   return body.slice(range.contentStart, range.end).replace(/\s+$/, '');
 }
 
-/** Append a formatted work-entry block to task notes (with a visible separator line). */
-export function appendWorkNoteBlock(notes, text, timestamp = new Date().toISOString()) {
-  const stamp = formatDateTime(timestamp);
-  const divider = '────────────────────────';
-  const entry = `${divider}\n**${stamp}**\n${String(text ?? '').trim()}`;
-  const trimmed = (notes ?? '').trim();
-  return trimmed ? `${trimmed}\n\n${entry}` : entry;
-}
-
-/** Build full body from optional notes + log raw text. */
-export function buildBodyWithLog(notes, logRawText) {
-  const trimmedNotes = (notes ?? '').trim();
+/** Build full body from optional pre-log content + log raw text. */
+export function buildBodyWithLog(preLogContent, logRawText) {
+  const trimmedPre = (preLogContent ?? '').trim();
   const trimmedLog = (logRawText ?? '').trim();
-  if (!trimmedLog) return trimmedNotes;
+  if (!trimmedLog) return trimmedPre;
   const logBlock = trimmedLog.startsWith('## Log') ? trimmedLog : `## Log\n${trimmedLog}`;
-  if (!trimmedNotes) return logBlock;
-  return `${trimmedNotes}\n\n${logBlock}`;
+  if (!trimmedPre) return logBlock;
+  return `${trimmedPre}\n\n${logBlock}`;
 }
 
 /** Append a structured log line to raw log text. */
@@ -130,11 +160,11 @@ export function appendLogLine(logRawText, payload) {
   return trimmed ? `${trimmed}\n${line}` : line;
 }
 
-/** Format a manual work-note log payload. */
-export function noteLogPayload(text) {
-  const safe = String(text ?? '').replace(/"/g, "'");
-  return `note: "${safe}"`;
-}
+/** Format a manual work-note log payload (legacy single-text entries). */
+export const noteLogPayload = noteLine;
+
+/** Format a structured work entry log payload. */
+export const workLogPayload = workEntryLine;
 
 /** Turn a label into a safe-ish markdown filename slug (latin). */
 export function slugify(text) {

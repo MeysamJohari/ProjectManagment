@@ -1,18 +1,13 @@
 export function Card({ className = '', children, ...props }) {
   return (
-    <div
-      className={`bg-pm-bg-surface rounded-pm-lg shadow-pm-sm border border-pm-border ${className}`}
-      {...props}
-    >
+    <div className={`neu-convex ${className}`} {...props}>
       {children}
     </div>
   );
 }
 
 export function CardHeader({ className = '', children }) {
-  return (
-    <div className={`border-b border-pm-border px-5 py-3 ${className}`}>{children}</div>
-  );
+  return <div className={`px-5 py-3 ${className}`}>{children}</div>;
 }
 
 export function CardBody({ className = '', children }) {

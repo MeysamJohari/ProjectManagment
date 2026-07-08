@@ -1,13 +1,14 @@
-import { useState } from 'react';
-import { FolderPlus, FolderTree, Plus } from 'lucide-react';
+import { useState, useMemo } from 'react';
 import { useTree } from '../../hooks/useTree.js';
 import { TreeNode } from './TreeNode.jsx';
 import { api } from '../../api/client.js';
 import { slugify } from '../../lib/format.js';
+import { collectAllTags, filterTreeByTag } from '../../lib/treeWalk.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { Button } from '../ui/Button.jsx';
 import { Skeleton } from '../ui/Feedback.jsx';
 import { Modal } from '../ui/Modal.jsx';
+import { Icon } from '../ui/Icon.jsx';
 
 const INBOX_PATH = '_inbox';
 
@@ -17,11 +18,6 @@ function nodeLabel(node) {
   return node.meta?.title || node.name;
 }
 
-/**
- * Renders the recursive project tree (incl. _inbox).
- * Creating a task: builds a path under the parent folder and POSTs /api/item.
- * Creating a project: POSTs /api/project with title + optional parentPath.
- */
 export function ProjectTree({ selectedPath, onSelect }) {
   const { tree, loading, error } = useTree();
   const pushToast = useAppStore((s) => s.pushToast);
@@ -36,9 +32,15 @@ export function ProjectTree({ selectedPath, onSelect }) {
   const [creatingTask, setCreatingTask] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [tagFilter, setTagFilter] = useState(null);
+
+  const allTags = useMemo(() => (tree ? collectAllTags(tree) : []), [tree]);
+  const displayTree = useMemo(
+    () => (tree && tagFilter ? filterTreeByTag(tree, tagFilter) : tree),
+    [tree, tagFilter]
+  );
 
   const handleCreateTask = async ({ parentPath, title }) => {
-    // A task with no explicit parent goes to the inbox.
     const folder = parentPath || INBOX_PATH;
     const slug = slugify(title);
     const path = `${folder.replace(/\/$/, '')}/task-${slug}.md`;
@@ -49,6 +51,7 @@ export function ProjectTree({ selectedPath, onSelect }) {
         body: '',
       });
       pushToast('success', 'تسک ساخته شد.');
+      useAppStore.getState().expandTreePaths([folder]);
       bumpTree();
       setView('projects');
       onSelect?.(path);
@@ -61,8 +64,11 @@ export function ProjectTree({ selectedPath, onSelect }) {
     try {
       const created = await api.createProject({ title, parentPath });
       pushToast('success', 'پروژه ساخته شد.');
+      const paths = [];
+      if (parentPath) paths.push(parentPath);
+      if (created?.path) paths.push(created.path);
+      useAppStore.getState().expandTreePaths(paths);
       bumpTree();
-      setView('projects');
       return created;
     } catch (err) {
       pushToast('error', err.message || 'ساخت پروژه ناموفق بود.');
@@ -111,7 +117,6 @@ export function ProjectTree({ selectedPath, onSelect }) {
   const handleMove = async ({ from, to }) => {
     try {
       const result = await api.moveItem({ from, to });
-      // If the moved item was selected, update selectedPath to the new location.
       if (selectedPath === from) {
         select(result.newPath);
       }
@@ -154,7 +159,6 @@ export function ProjectTree({ selectedPath, onSelect }) {
     if (!title) return;
     setCreatingTask(true);
     try {
-      // No parentPath → lands in _inbox.
       await handleCreateTask({ parentPath: '', title });
       setTaskTitle('');
       setAddingTask(false);
@@ -165,7 +169,7 @@ export function ProjectTree({ selectedPath, onSelect }) {
     }
   };
 
-  if (loading) {
+  if (loading && !tree) {
     return (
       <div className="space-y-2 px-3 py-2">
         {[14, 22, 18, 26, 30].map((w, i) => (
@@ -177,27 +181,28 @@ export function ProjectTree({ selectedPath, onSelect }) {
 
   if (error) {
     return (
-      <div className="px-3 py-4 text-center text-body-sm text-pm-feedback-error">
+      <div className="px-3 py-4 text-center text-body-sm text-[var(--accent-red)]">
         بارگذاری درخت ناموفق بود.
       </div>
     );
   }
 
-  const deleteTitle =
-    deleteTarget?.type === 'task' ? 'حذف تسک' : 'حذف پروژه';
+  const deleteTitle = deleteTarget?.type === 'task' ? 'حذف تسک' : 'حذف پروژه';
 
   return (
-    <div className="px-2 py-1">
-      <div className="mb-2 px-1">
+    <div className="px-1.5 py-0.5">
+      <div className="mb-1.5 px-0.5">
         {addingProject ? (
-          <form onSubmit={submitRootProject} className="space-y-2 rounded-pm-md border border-pm-border bg-pm-bg-muted p-2">
-            <input
-              autoFocus
-              value={projectTitle}
-              onChange={(e) => setProjectTitle(e.target.value)}
-              placeholder="نام پروژه جدید…"
-              className="h-8 w-full rounded-pm-sm border border-pm-border bg-white px-2 text-body-sm focus:border-pm-border-focus focus:outline-none"
-            />
+          <form onSubmit={submitRootProject} className="neu-concave space-y-2 p-2">
+            <div className="neu-concave">
+              <input
+                autoFocus
+                value={projectTitle}
+                onChange={(e) => setProjectTitle(e.target.value)}
+                placeholder="نام پروژه جدید…"
+                className="!text-body-sm"
+              />
+            </div>
             <div className="flex items-center gap-1.5">
               <Button type="submit" size="sm" disabled={!projectTitle.trim() || creatingProject}>
                 ساخت پروژه
@@ -216,14 +221,16 @@ export function ProjectTree({ selectedPath, onSelect }) {
             </div>
           </form>
         ) : addingTask ? (
-          <form onSubmit={submitRootTask} className="space-y-2 rounded-pm-md border border-pm-border bg-pm-bg-muted p-2">
-            <input
-              autoFocus
-              value={taskTitle}
-              onChange={(e) => setTaskTitle(e.target.value)}
-              placeholder="عنوان تسک جدید…"
-              className="h-8 w-full rounded-pm-sm border border-pm-border bg-white px-2 text-body-sm focus:border-pm-border-focus focus:outline-none"
-            />
+          <form onSubmit={submitRootTask} className="neu-concave space-y-2 p-2">
+            <div className="neu-concave">
+              <input
+                autoFocus
+                value={taskTitle}
+                onChange={(e) => setTaskTitle(e.target.value)}
+                placeholder="عنوان تسک جدید…"
+                className="!text-body-sm"
+              />
+            </div>
             <div className="flex items-center gap-1.5">
               <Button type="submit" size="sm" disabled={!taskTitle.trim() || creatingTask}>
                 ساخت تسک
@@ -243,22 +250,12 @@ export function ProjectTree({ selectedPath, onSelect }) {
           </form>
         ) : (
           <div className="flex items-center gap-1.5">
-            <Button
-              variant="dashed"
-              size="sm"
-              className="flex-1"
-              onClick={() => setAddingProject(true)}
-            >
-              <FolderPlus size={16} />
+            <Button variant="dashed" size="sm" className="flex-1" onClick={() => setAddingProject(true)}>
+              <Icon name="folderPlus" size={18} />
               پروژه
             </Button>
-            <Button
-              variant="dashed"
-              size="sm"
-              className="flex-1"
-              onClick={() => setAddingTask(true)}
-            >
-              <Plus size={16} />
+            <Button variant="dashed" size="sm" className="flex-1" onClick={() => setAddingTask(true)}>
+              <Icon name="plus" size={18} />
               تسک
             </Button>
           </div>
@@ -266,30 +263,65 @@ export function ProjectTree({ selectedPath, onSelect }) {
       </div>
 
       {!tree || tree.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-pm-md px-3 py-6 text-center text-body-sm text-pm-text-tertiary">
-          <FolderTree size={22} className="text-pm-text-tertiary" />
+        <div className="flex flex-col items-center gap-2 px-3 py-6 text-center text-body-sm text-[var(--text-faint)]">
+          <Icon name="folderTree" size={22} />
           هنوز پروژه‌ای وجود ندارد. با دکمهٔ بالا یکی بسازید.
         </div>
       ) : (
-        <div role="tree" aria-label="درخت پروژه">
-          {tree.map((node) => (
-            <TreeNode
-              key={node.path}
-              node={node}
-              depth={0}
-              parentPath=""
-              siblingFolders={tree.filter((n) => n.type === 'project').map((n) => n.path)}
-              selectedPath={selectedPath}
-              onSelect={onSelect}
-              onCreateTask={handleCreateTask}
-              onCreateProject={handleCreateProject}
-              onDelete={handleDeleteRequest}
-              onRename={handleRename}
-              onMove={handleMove}
-              onReorderFolder={handleReorderFolder}
-            />
-          ))}
-        </div>
+        <>
+          {allTags.length > 0 && (
+            <div className="mb-2 flex flex-wrap gap-1 px-1">
+              <button
+                type="button"
+                onClick={() => setTagFilter(null)}
+                className={`rounded-lg px-2 py-1 text-caption transition-shadow ${
+                  !tagFilter ? 'neu-concave font-medium text-[var(--accent-navy)]' : 'neu-flat text-[var(--text-muted)]'
+                }`}
+              >
+                همه
+              </button>
+              {allTags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => setTagFilter(tagFilter === tag ? null : tag)}
+                  className={`rounded-lg px-2 py-1 text-caption transition-shadow ${
+                    tagFilter === tag
+                      ? 'badge soft-purple font-medium'
+                      : 'neu-flat text-[var(--text-muted)]'
+                  }`}
+                >
+                  <Icon name="tag" size={10} className="me-1 inline" />
+                  {tag}
+                </button>
+              ))}
+            </div>
+          )}
+          <div role="tree" aria-label="درخت پروژه">
+            {(displayTree || []).map((node) => (
+              <TreeNode
+                key={node.path}
+                node={node}
+                depth={0}
+                parentPath=""
+                siblingFolders={(displayTree || []).filter((n) => n.type === 'project').map((n) => n.path)}
+                selectedPath={selectedPath}
+                onSelect={onSelect}
+                onCreateTask={handleCreateTask}
+                onCreateProject={handleCreateProject}
+                onDelete={handleDeleteRequest}
+                onRename={handleRename}
+                onMove={handleMove}
+                onReorderFolder={handleReorderFolder}
+              />
+            ))}
+          </div>
+          {tagFilter && displayTree?.length === 0 && (
+            <p className="px-3 py-4 text-center text-caption text-[var(--text-faint)]">
+              تسکی با این برچسب نیست.
+            </p>
+          )}
+        </>
       )}
 
       <Modal
@@ -308,17 +340,17 @@ export function ProjectTree({ selectedPath, onSelect }) {
           </>
         }
       >
-        <p className="text-body-sm text-pm-text-secondary">
+        <p className="text-body-sm text-[var(--text-muted)]">
           {deleteTarget?.type === 'task' ? (
             <>
               تسک{' '}
-              <span className="font-medium text-pm-text-primary">{nodeLabel(deleteTarget)}</span>{' '}
+              <span className="font-medium text-[var(--text-dark)]">{nodeLabel(deleteTarget)}</span>{' '}
               برای همیشه حذف می‌شود و قابل بازیابی نیست.
             </>
           ) : deleteTarget?.type === 'project' ? (
             <>
               پروژه{' '}
-              <span className="font-medium text-pm-text-primary">{nodeLabel(deleteTarget)}</span> و
+              <span className="font-medium text-[var(--text-dark)]">{nodeLabel(deleteTarget)}</span> و
               تمام تسک‌ها و زیرپروژه‌هایش برای همیشه حذف می‌شوند.
             </>
           ) : null}

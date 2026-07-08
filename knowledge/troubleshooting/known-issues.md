@@ -27,6 +27,7 @@ Detailed bug reports, root causes, fixes, and lessons live in `../../KNOWN_ISSUE
 - Seed/initialization must be idempotent and one-shot.
 - Rename should update frontmatter title, not file/folder path.
 - Avoid `$` with multiline regex for Markdown block boundaries.
+- After any server mutation that updates `## Log`, clear client `logDraft` before relying on reloaded `item.body` — otherwise the timeline stays stale (see KNOWN_ISSUES #13).
 
 # Agent Rule
 

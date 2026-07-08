@@ -2,14 +2,15 @@ import { useEffect } from 'react';
 import { AppShell } from './components/layout/AppShell.jsx';
 import { ToastHost } from './components/ui/Toast.jsx';
 import { TodayView } from './components/Today/TodayView.jsx';
-import { DetailPanel } from './components/Detail/DetailPanel.jsx';
+import { InsightsView } from './components/Insights/InsightsView.jsx';
+import { BoardView } from './components/Board/BoardView.jsx';
+import { ProjectsView } from './components/Projects/ProjectsView.jsx';
 import { useAppStore } from './store/useAppStore.js';
 import { useCurrent } from './hooks/useCurrent.js';
 
 export default function App() {
   const view = useAppStore((s) => s.view);
   const selectedPath = useAppStore((s) => s.selectedPath);
-  const select = useAppStore((s) => s.select);
   const { refresh: refreshCurrent } = useCurrent();
 
   // Keep the "currently working on" banner fresh on load.
@@ -21,27 +22,11 @@ export default function App() {
     <>
       <ToastHost />
       <AppShell selectedPath={selectedPath}>
-        {view === 'today' ? (
-          <TodayView />
-        ) : (
-          <ProjectsView selectedPath={selectedPath} onSelect={select} />
-        )}
+        {view === 'today' && <TodayView />}
+        {view === 'insights' && <InsightsView />}
+        {view === 'board' && <BoardView />}
+        {view === 'projects' && <ProjectsView selectedPath={selectedPath} />}
       </AppShell>
     </>
-  );
-}
-
-/**
- * Projects view: a two-column workspace.
- * LEFT (in RTL = main side): the detail panel.
- * The tree itself lives in the Sidebar component (see Sidebar.jsx), so here we
- * only render the detail editor.
- */
-function ProjectsView({ selectedPath }) {
-  return (
-    <div>
-      <h1 className="mb-4 text-display text-pm-text-primary">پروژه‌ها</h1>
-      <DetailPanel path={selectedPath} />
-    </div>
   );
 }

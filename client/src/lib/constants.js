@@ -1,10 +1,10 @@
-// Persian labels + Tailwind class maps for status & priority (UI Kit §5.4).
+// Persian labels + neumorphic badge class maps.
 
 export const STATUS = {
-  active: { label: 'فعال', dot: 'bg-pm-status-active', text: 'text-pm-status-active', chip: 'bg-pm-status-activeBg' },
-  paused: { label: 'متوقف', dot: 'bg-pm-status-paused', text: 'text-pm-status-paused', chip: 'bg-pm-status-pausedBg' },
-  done: { label: 'انجام‌شده', dot: 'bg-pm-status-done', text: 'text-pm-status-done', chip: 'bg-pm-status-doneBg' },
-  backlog: { label: 'بک‌لاگ', dot: 'bg-pm-status-backlog', text: 'text-pm-status-backlog', chip: 'bg-pm-status-backlogBg' },
+  active: { label: 'فعال', badge: 'soft-green' },
+  paused: { label: 'متوقف', badge: 'soft-orange' },
+  done: { label: 'انجام‌شده', badge: 'soft-blue' },
+  backlog: { label: 'بک‌لاگ', badge: 'soft-purple' },
 };
 
 export const STATUS_OPTIONS = [
@@ -15,10 +15,10 @@ export const STATUS_OPTIONS = [
 ];
 
 export const PRIORITY = {
-  today: { label: 'امروز', dot: 'bg-pm-priority-today', text: 'text-pm-priority-today', chip: 'bg-pm-priority-todayBg' },
-  high: { label: 'بالا', dot: 'bg-pm-priority-high', text: 'text-pm-priority-high', chip: 'bg-pm-priority-highBg' },
-  normal: { label: 'عادی', dot: 'bg-pm-priority-normal', text: 'text-pm-priority-normal', chip: 'bg-pm-priority-normalBg' },
-  low: { label: 'پایین', dot: 'bg-pm-priority-low', text: 'text-pm-priority-low', chip: 'bg-pm-priority-lowBg' },
+  today: { label: 'امروز', badge: 'soft-red' },
+  high: { label: 'بالا', badge: 'soft-orange' },
+  normal: { label: 'عادی', badge: 'soft-blue' },
+  low: { label: 'پایین', badge: 'soft-purple' },
 };
 
 export const PRIORITY_OPTIONS = [
@@ -38,5 +38,21 @@ export const STOP_NOTE_MIN = 10;
 
 export const VIEWS = {
   today: 'امروز',
-  projects: 'پروژه‌ها',
+  projects: 'تسک‌ها',
+  board: 'برد',
+  insights: 'بینش',
+};
+
+// Pomodoro durations (minutes). longBreak triggers every `cycle` work sessions.
+export const POMODORO = {
+  work: 25,
+  shortBreak: 5,
+  longBreak: 15,
+  cycle: 4,
+};
+
+export const POMODORO_MODE = {
+  work: { label: 'تمرکز', icon: 'crosshair', accent: 'var(--accent-blue)' },
+  shortBreak: { label: 'استراحت کوتاه', icon: 'coffee', accent: 'var(--accent-green)' },
+  longBreak: { label: 'استراحت بلند', icon: 'coffee', accent: 'var(--accent-purple)' },
 };

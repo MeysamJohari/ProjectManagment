@@ -1,26 +1,30 @@
 import { useEffect, useRef } from 'react';
-
-const baseField =
-  'w-full rounded-pm-md border border-pm-border bg-white px-3 text-body text-pm-text-primary placeholder:text-pm-text-tertiary focus:border-pm-border-focus focus:ring-2 focus:ring-pm-brand/20 focus:outline-none transition-colors';
+import { Icon } from './Icon.jsx';
 
 export function Field({ label, hint, children, className = '' }) {
   return (
-    <label className={`block ${className}`}>
-      {label && (
-        <span className="mb-1.5 block text-label text-pm-text-secondary">{label}</span>
-      )}
+    <label className={`field block ${className}`}>
+      {label && <span>{label}</span>}
       {children}
-      {hint && <span className="mt-1 block text-caption text-pm-text-tertiary">{hint}</span>}
+      {hint && <span className="mt-1 block text-caption text-[var(--text-faint)]">{hint}</span>}
     </label>
   );
 }
 
 export function Input({ className = '', ...props }) {
-  return <input className={`${baseField} h-9 ${className}`} {...props} />;
+  return (
+    <div className={`neu-concave ${className}`}>
+      <input {...props} />
+    </div>
+  );
 }
 
 export function Textarea({ className = '', ...props }) {
-  return <textarea className={`${baseField} min-h-[80px] py-2 ${className}`} {...props} />;
+  return (
+    <div className={`neu-concave ${className}`}>
+      <textarea {...props} />
+    </div>
+  );
 }
 
 /** Textarea that grows with content up to an optional max height, then scrolls. */
@@ -69,25 +73,27 @@ export function AutoResizeTextarea({
   }, [value, maxHeight, minHeight]);
 
   return (
-    <textarea
-      ref={ref}
-      value={value}
-      onChange={(e) => {
-        onChange?.(e);
-        adjustHeight();
-      }}
-      rows={1}
-      className={`${baseField} resize-none py-2 leading-relaxed ${className}`}
-      style={{ minHeight: `${minHeight}px` }}
-      {...props}
-    />
+    <div className={`neu-concave ${className}`}>
+      <textarea
+        ref={ref}
+        value={value}
+        onChange={(e) => {
+          onChange?.(e);
+          adjustHeight();
+        }}
+        rows={1}
+        style={{ minHeight: `${minHeight}px` }}
+        {...props}
+      />
+    </div>
   );
 }
 
 export function Select({ className = '', children, ...props }) {
   return (
-    <select className={`${baseField} h-9 ${className}`} {...props}>
-      {children}
-    </select>
+    <div className={`neu-concave select-wrap ${className}`}>
+      <select {...props}>{children}</select>
+      <Icon name="chevronDown" size={11} />
+    </div>
   );
 }

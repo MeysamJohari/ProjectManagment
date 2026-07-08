@@ -1,6 +1,8 @@
 import { useState, useRef } from 'react';
-import { ChevronLeft, Folder, FolderPlus, Inbox, FileText, Plus, Star, Trash2, Pencil } from 'lucide-react';
 import { StatusBadge } from '../ui/Badge.jsx';
+import { Icon } from '../ui/Icon.jsx';
+import { Button } from '../ui/Button.jsx';
+import { useAppStore } from '../../store/useAppStore.js';
 
 const DRAG_MIME = 'application/x-pm-item';
 
@@ -27,14 +29,13 @@ function nodeLabel(node) {
   return node.meta?.title || node.name;
 }
 
-/**
- * A single tree node. Recursive: folders render their children.
- * RTL notes (UI Kit §5.7):
- *  - chevron points LEFT and opens leftward
- *  - selected row: border-r-2 border-pm-brand bg-pm-brand-subtle (border on the RIGHT/start side)
- *  - "+" button sits on the far end (start of the LTR reading = right in RTL)
- * DnD: tasks → folder (move); project folders → sibling folder (reorder).
- */
+/** Root / mid / deep project folders — distinct accent so hierarchy is glanceable. */
+function folderIconClass(depth) {
+  if (depth <= 0) return 'tree-folder-icon tree-folder-icon--root';
+  if (depth === 1) return 'tree-folder-icon tree-folder-icon--parent';
+  return 'tree-folder-icon tree-folder-icon--child';
+}
+
 export function TreeNode({
   node,
   depth = 0,
@@ -53,10 +54,13 @@ export function TreeNode({
   const isFolder = node.type !== 'task';
   const isInbox = node.type === 'inbox';
   const isProject = node.type === 'project';
-  const [open, setOpen] = useState(isInbox);
+  const expandedTreePaths = useAppStore((s) => s.expandedTreePaths);
+  const toggleTreeExpanded = useAppStore((s) => s.toggleTreeExpanded);
+  const expandTreePaths = useAppStore((s) => s.expandTreePaths);
   const [adding, setAdding] = useState(false);
   const [addMode, setAddMode] = useState('task');
   const [addValue, setAddValue] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editValue, setEditValue] = useState('');
   const [dragOver, setDragOver] = useState(false);
@@ -65,36 +69,45 @@ export function TreeNode({
   const selected = node.path === selectedPath;
   const containsSelected =
     selectedPath && (selectedPath === node.path || selectedPath.startsWith(`${node.path}/`));
-  const effectivelyOpen = open || containsSelected;
-  const padInline = { paddingInlineStart: `${depth * 16 + 8}px` };
+  const isExpanded = expandedTreePaths.includes(node.path);
+  const effectivelyOpen = isExpanded || containsSelected;
+  const padInline = { paddingInlineStart: `${depth * 24 + 12}px` };
   const draggable = !isInbox;
 
   const handleRowClick = () => {
     if (isFolder) {
-      setOpen((o) => !o);
+      toggleTreeExpanded(node.path);
     } else {
       onSelect?.(node.path);
     }
   };
 
-  const submitAdd = (e) => {
+  const submitAdd = async (e) => {
     e.preventDefault();
     const title = addValue.trim();
-    if (!title) return;
-    if (addMode === 'project' && !isInbox) {
-      onCreateProject?.({ parentPath: node.path, title });
-    } else {
-      onCreateTask?.({ parentPath: node.path, title });
+    if (!title || submitting) return;
+
+    setSubmitting(true);
+    try {
+      if (addMode === 'project' && !isInbox) {
+        const created = await onCreateProject?.({ parentPath: node.path, title });
+        if (created?.path) expandTreePaths([node.path, created.path]);
+        else expandTreePaths([node.path]);
+      } else {
+        await onCreateTask?.({ parentPath: node.path, title });
+        expandTreePaths([node.path]);
+      }
+      setAddValue('');
+      setAdding(false);
+    } finally {
+      setSubmitting(false);
     }
-    setAddValue('');
-    setAdding(false);
-    setOpen(true);
   };
 
   const openAddForm = (mode) => {
     setAddMode(mode);
     setAdding(true);
-    setOpen(true);
+    expandTreePaths([node.path]);
   };
 
   const handleDeleteClick = (e) => {
@@ -172,13 +185,7 @@ export function TreeNode({
     <div>
       <div
         role="treeitem"
-        className={`group relative flex h-8 items-center gap-1.5 rounded-pm-sm text-body-sm transition-colors ${
-          selected
-            ? 'bg-pm-brand-subtle text-pm-brand'
-            : dragOver
-              ? 'bg-pm-brand/10 ring-1 ring-pm-brand/30'
-              : 'text-pm-text-secondary hover:bg-pm-bg-subtle hover:text-pm-text-primary'
-        }`}
+        className={`tree-row group ${selected ? 'is-selected' : ''} ${dragOver ? 'is-drag-over' : ''}`}
         style={padInline}
         draggable={draggable}
         onDragStart={handleDragStart}
@@ -186,60 +193,57 @@ export function TreeNode({
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
-        {selected && (
-          <span className="absolute inset-inline-end-0 h-full w-0.5 rounded-full bg-pm-brand" />
-        )}
-
         {isFolder ? (
           <button
+            type="button"
             onClick={handleRowClick}
-            className="shrink-0 rounded-pm-sm p-0.5 hover:bg-pm-bg-muted"
+            className="neu-btn tree-icon-btn shrink-0"
             aria-label={effectivelyOpen ? 'جمع کردن' : 'باز کردن'}
           >
-            <ChevronLeft
-              size={14}
-              className={`transition-transform ${effectivelyOpen ? '-rotate-90' : ''}`}
+            <Icon
+              name="chevronLeft"
+              size={16}
+              className={`shrink-0 transition-transform ${effectivelyOpen ? '-rotate-90' : ''}`}
             />
           </button>
         ) : (
-          <span className="w-5 shrink-0" />
+          <span className="w-7 shrink-0" />
         )}
 
-        <button
-          onClick={handleRowClick}
-          className="flex min-w-0 flex-1 items-center gap-1.5 text-right"
-        >
+        <button type="button" onClick={handleRowClick} className="flex min-w-0 flex-1 items-center gap-1.5 text-right">
           {node.type === 'inbox' ? (
-            <Inbox size={15} className="shrink-0 text-pm-brand" />
+            <Icon name="inbox" size={18} className="shrink-0 text-[var(--accent-blue)]" />
           ) : node.type === 'project' ? (
-            <Folder size={15} className="shrink-0 text-pm-chart-5" />
+            <Icon name="folder" size={18} className={`shrink-0 ${folderIconClass(depth)}`} />
           ) : (
-            <FileText size={15} className="shrink-0 text-pm-text-tertiary" />
+            <Icon name="fileText" size={18} className="shrink-0 text-[var(--text-faint)]" />
           )}
           {editing ? (
-            <input
-              ref={editRef}
-              value={editValue}
-              onChange={(e) => setEditValue(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') submitRename();
-                if (e.key === 'Escape') cancelRename();
-              }}
-              onBlur={submitRename}
-              onClick={(e) => e.stopPropagation()}
-              className="min-w-0 flex-1 rounded-pm-sm border border-pm-border-focus bg-white px-1 py-0 text-body-sm focus:outline-none"
-            />
+            <div className="neu-concave min-w-0 flex-1">
+              <input
+                ref={editRef}
+                value={editValue}
+                onChange={(e) => setEditValue(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') submitRename();
+                  if (e.key === 'Escape') cancelRename();
+                }}
+                onBlur={submitRename}
+                onClick={(e) => e.stopPropagation()}
+                className="!py-1 !text-body-sm"
+              />
+            </div>
           ) : (
             <span className="truncate">{nodeLabel(node)}</span>
           )}
 
           {node.meta?.is_current && (
-            <Star size={13} className="shrink-0 fill-pm-brand text-pm-brand" />
+            <Icon name="star" size={14} className="shrink-0 text-[var(--accent-blue)]" />
           )}
         </button>
 
         {node.type === 'task' && node.meta?.status && (
-          <StatusBadge status={node.meta.status} className="shrink-0" />
+          <StatusBadge status={node.meta.status} className="tree-status-badge shrink-0" />
         )}
 
         <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
@@ -247,44 +251,48 @@ export function TreeNode({
             <>
               {!isInbox && (
                 <button
+                  type="button"
                   onClick={() => openAddForm('project')}
-                  className="rounded-pm-sm p-0.5 hover:bg-pm-bg-muted"
+                  className="neu-btn tree-icon-btn"
                   aria-label="افزودن زیرپروژه"
                   title="زیرپروژه جدید"
                 >
-                  <FolderPlus size={14} />
+                  <Icon name="folderPlus" size={16} />
                 </button>
               )}
               <button
+                type="button"
                 onClick={() => openAddForm('task')}
-                className="rounded-pm-sm p-0.5 hover:bg-pm-bg-muted"
+                className="neu-btn tree-icon-btn"
                 aria-label="افزودن تسک جدید"
                 title="تسک جدید"
               >
-                <Plus size={14} />
+                <Icon name="plus" size={16} />
               </button>
             </>
           )}
 
           {!isInbox && !editing && (
             <button
+              type="button"
               onClick={startRename}
-              className="rounded-pm-sm p-0.5 hover:bg-pm-bg-muted"
+              className="neu-btn tree-icon-btn"
               aria-label="تغییر نام"
               title="تغییر نام"
             >
-              <Pencil size={14} />
+              <Icon name="pencil" size={16} />
             </button>
           )}
 
           {!isInbox && (
             <button
+              type="button"
               onClick={handleDeleteClick}
-              className="rounded-pm-sm p-0.5 text-pm-feedback-error hover:bg-red-50"
+              className="neu-btn tree-icon-btn text-[var(--accent-red)]"
               aria-label={node.type === 'task' ? 'حذف تسک' : 'حذف پروژه'}
               title={node.type === 'task' ? 'حذف تسک' : 'حذف پروژه'}
             >
-              <Trash2 size={14} />
+              <Icon name="trash" size={16} />
             </button>
           )}
         </div>
@@ -293,33 +301,27 @@ export function TreeNode({
       {adding && isFolder && (
         <form
           onSubmit={submitAdd}
-          className="mt-1 space-y-1.5 rounded-pm-md border border-pm-border bg-pm-bg-muted p-2"
-          style={{ marginInlineStart: `${(depth + 1) * 16 + 8}px` }}
+          className="neu-concave mt-1 space-y-1.5 p-2"
+          style={{ marginInlineStart: `${(depth + 1) * 24 + 12}px` }}
         >
-          <p className="text-caption text-pm-text-tertiary">
+          <p className="text-caption text-[var(--text-faint)]">
             {addMode === 'project' ? 'زیرپروژه جدید' : 'تسک جدید'}
           </p>
           <div className="flex items-center gap-1.5">
-            {addMode === 'project' ? (
-              <FolderPlus size={14} className="text-pm-text-tertiary" />
-            ) : (
-              <FileText size={14} className="text-pm-text-tertiary" />
-            )}
-            <input
-              autoFocus
-              value={addValue}
-              onChange={(e) => setAddValue(e.target.value)}
-              onBlur={() => !addValue && setAdding(false)}
-              placeholder={addMode === 'project' ? 'نام زیرپروژه…' : 'عنوان تسک…'}
-              className="h-7 flex-1 rounded-pm-sm border border-pm-border bg-white px-2 text-body-sm focus:border-pm-border-focus focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={!addValue.trim()}
-              className="rounded-pm-sm bg-pm-brand px-2 py-1 text-caption text-white disabled:opacity-40"
-            >
-              افزودن
-            </button>
+            <Icon name={addMode === 'project' ? 'folderPlus' : 'fileText'} size={16} />
+            <div className="neu-concave min-w-0 flex-1">
+              <input
+                autoFocus
+                value={addValue}
+                onChange={(e) => setAddValue(e.target.value)}
+                onBlur={() => !addValue && setAdding(false)}
+                placeholder={addMode === 'project' ? 'نام زیرپروژه…' : 'عنوان تسک…'}
+                className="!py-1 !text-body-sm"
+              />
+            </div>
+            <Button type="submit" size="sm" disabled={!addValue.trim() || submitting}>
+              {submitting ? '…' : 'افزودن'}
+            </Button>
           </div>
         </form>
       )}

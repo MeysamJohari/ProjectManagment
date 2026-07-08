@@ -63,13 +63,18 @@ export const api = {
   getItem: (path) => request('/item', { query: { path } }),
   createItem: ({ path, frontmatter, body }) =>
     request('/item', { method: 'POST', body: { path, frontmatter, body } }),
-  appendLogNote: ({ path, text }) =>
-    request('/item/log', { method: 'POST', body: { path, text } }),
+  appendLogEntry: ({ path, title, description, link, text, status }) =>
+    request('/item/log', { method: 'POST', body: { path, title, description, link, text, status } }),
   deleteItem: (path) => request('/item', { method: 'DELETE', query: { path } }),
   getToday: () => request('/today'),
+  getStats: ({ days, from, to } = {}) => request('/stats', { query: { days, from, to } }),
+  resetStats: ({ scope, path }) =>
+    request('/stats/reset', { method: 'POST', body: { scope, path } }),
   getCurrent: () => request('/current'),
-  setCurrent: ({ path, stop_note }) =>
-    request('/current', { method: 'PUT', body: { path, stop_note } }),
+  setCurrent: ({ path, stop_note, work, status }) =>
+    request('/current', { method: 'PUT', body: { path, stop_note, work, status } }),
+  clearCurrent: ({ stop_note, work, status, skip_log } = {}) =>
+    request('/current', { method: 'PUT', body: { stop_note, work, status, skip_log } }),
   createProject: ({ title, parentPath }) =>
     request('/project', { method: 'POST', body: { title, parentPath } }),
   deleteProject: (path) => request('/project', { method: 'DELETE', query: { path } }),

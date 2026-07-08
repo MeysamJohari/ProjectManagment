@@ -15,6 +15,7 @@ import { itemRouter } from './routes/item.js';
 import { todayRouter } from './routes/today.js';
 import { currentRouter } from './routes/current.js';
 import { projectRouter } from './routes/project.js';
+import { statsRouter } from './routes/stats.js';
 
 const PORT = Number(process.env.PORT) || 4001;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
@@ -129,6 +130,7 @@ app.use('/api', itemRouter);
 app.use('/api', todayRouter);
 app.use('/api', currentRouter);
 app.use('/api', projectRouter);
+app.use('/api', statsRouter);
 
 // Health + 404.
 app.get('/', (_req, res) => res.json({ name: 'personal-pm-server', ok: true }));

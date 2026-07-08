@@ -1,21 +1,15 @@
-// Primitive UI atoms (UI Kit §5). Plain functions + className composition.
-
 const VARIANTS = {
-  primary:
-    'bg-pm-brand text-white hover:bg-pm-brand-hover active:bg-pm-brand-active',
-  secondary:
-    'bg-pm-bg-subtle text-pm-text-primary border border-pm-border hover:bg-pm-bg-muted',
-  ghost: 'text-pm-text-secondary hover:bg-pm-bg-subtle hover:text-pm-text-primary',
-  danger:
-    'text-pm-feedback-error border border-red-200 hover:bg-red-50 bg-white',
-  dashed:
-    'border border-dashed border-pm-border-strong text-pm-text-secondary hover:bg-pm-bg-subtle hover:text-pm-text-primary bg-transparent',
+  primary: 'btn btn-primary',
+  secondary: 'btn btn-outline',
+  ghost: 'btn btn-ghost',
+  danger: 'btn btn-danger',
+  dashed: 'btn btn-dashed',
 };
 
 const SIZES = {
-  sm: 'h-8 px-3 text-body-sm gap-1.5',
-  md: 'h-9 px-4 text-body gap-2',
-  lg: 'h-10 px-5 text-body gap-2',
+  sm: 'btn-sm',
+  md: '',
+  lg: 'btn-lg',
 };
 
 export function Button({
@@ -25,11 +19,11 @@ export function Button({
   children,
   ...props
 }) {
-  const base =
-    'inline-flex items-center justify-center rounded-pm-md font-medium transition-colors focus-ring disabled:opacity-50 disabled:cursor-not-allowed select-none';
+  const base = 'focus-ring disabled:cursor-not-allowed select-none';
   return (
     <button
-      className={`${base} ${VARIANTS[variant] || ''} ${SIZES[size] || ''} ${className}`}
+      type="button"
+      className={`${base} ${VARIANTS[variant] || VARIANTS.primary} ${SIZES[size] || ''} ${className}`}
       {...props}
     >
       {children}

@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { CircleCheck, CircleX } from 'lucide-react';
 import { api } from '../../api/client.js';
+import { useTheme } from '../../hooks/useTheme.js';
+import { useAppStore } from '../../store/useAppStore.js';
+import { Icon } from '../ui/Icon.jsx';
 
-/**
- * Top navigation bar. In RTL: brand/avatar on the RIGHT, connection status on the LEFT.
- * (UI Kit §4.1: header height 56px.)
- */
-export function TopBar() {
-  const [status, setStatus] = useState('checking'); // 'checking' | 'online' | 'offline'
+export function TopBar({ onOpenSearch }) {
+  const { theme, toggleTheme } = useTheme();
+  const toggleSidebar = useAppStore((s) => s.toggleSidebar);
+  const [status, setStatus] = useState('checking');
 
   useEffect(() => {
     let cancelled = false;
@@ -20,7 +20,7 @@ export function TopBar() {
       }
     };
     check();
-    const id = setInterval(check, 15000); // re-check periodically
+    const id = setInterval(check, 15000);
     return () => {
       cancelled = true;
       clearInterval(id);
@@ -28,33 +28,58 @@ export function TopBar() {
   }, []);
 
   return (
-    <header className="flex h-14 items-center justify-between rounded-b-pm-lg border-b border-pm-border bg-pm-bg-surface px-5">
-      {/* Right side (RTL start): brand */}
+    <header className="neu-convex navbar shrink-0">
       <div className="flex items-center gap-2">
-        <span className="flex h-8 w-8 items-center justify-center rounded-pm-md bg-pm-brand-subtle text-pm-brand">
-          ◆
-        </span>
+        <button
+          type="button"
+          onClick={toggleSidebar}
+          className="neu-btn nav-icon-btn focus-ring md:hidden"
+          aria-label="باز کردن منو"
+        >
+          <Icon name="menu" size={18} />
+        </button>
+        <div className="neu-flat nav-logo">
+          <Icon name="cube" size={18} />
+        </div>
         <div className="leading-tight">
-          <p className="text-title text-pm-text-primary">مدیریت پروژه</p>
-          <p className="text-caption text-pm-text-tertiary">Personal PM</p>
+          <p className="text-title text-[var(--accent-navy)]">مدیریت پروژه</p>
+          <p className="text-caption text-[var(--text-faint)]">Personal PM</p>
         </div>
       </div>
 
-      {/* Left side (RTL end): connection status */}
-      <div className="flex items-center gap-2 text-body-sm">
+      <div className="mr-auto flex items-center gap-3 text-body-sm">
+        <button
+          type="button"
+          onClick={onOpenSearch}
+          className="neu-btn nav-icon-btn focus-ring hidden sm:inline-flex"
+          aria-label="جستجو"
+          title="جستجو (Ctrl+K)"
+        >
+          <Icon name="search" size={18} />
+        </button>
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className="neu-btn nav-icon-btn theme-toggle focus-ring"
+          aria-label={theme === 'dark' ? 'تم روشن' : 'تم تاریک'}
+          title={theme === 'dark' ? 'تم روشن' : 'تم تاریک'}
+        >
+          <Icon name="moon" className="theme-icon-dark" size={18} />
+          <Icon name="sun" className="theme-icon-light" size={18} />
+        </button>
         {status === 'online' ? (
-          <span className="inline-flex items-center gap-1.5 text-pm-feedback-success">
-            <CircleCheck size={16} />
+          <span className="neu-flat inline-flex items-center gap-1.5 px-3 py-1.5 text-[var(--accent-green)]">
+            <Icon name="circleCheck" size={16} />
             متصل ✓
           </span>
         ) : status === 'offline' ? (
-          <span className="inline-flex items-center gap-1.5 text-pm-feedback-error">
-            <CircleX size={16} />
+          <span className="neu-flat inline-flex items-center gap-1.5 px-3 py-1.5 text-[var(--accent-red)]">
+            <Icon name="circleX" size={16} />
             آفلاین ✗
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1.5 text-pm-text-tertiary">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-pm-brand-muted" />
+          <span className="neu-flat inline-flex items-center gap-1.5 px-3 py-1.5 text-[var(--text-muted)]">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--accent-blue)]" />
             در حال بررسی…
           </span>
         )}

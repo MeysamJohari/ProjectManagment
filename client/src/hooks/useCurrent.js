@@ -33,6 +33,7 @@ export function useCurrent() {
       try {
         const data = await api.setCurrent({ path, stop_note });
         await refresh();
+        useAppStore.getState().bumpTree();
         pushToast('success', 'تمرکز بروز شد.');
         return data;
       } catch (err) {
@@ -46,9 +47,31 @@ export function useCurrent() {
     [refresh, pushToast]
   );
 
+  const clearFocus = useCallback(
+    async ({ stop_note, work, status, skip_log } = {}) => {
+      setSwitching(true);
+      setError(null);
+      try {
+        const data = await api.clearCurrent({ stop_note, work, status, skip_log });
+        await refresh();
+        useAppStore.getState().bumpTree();
+        pushToast('success', skip_log ? 'تمرکز بدون ثبت بسته شد.' : 'تمرکز پایان یافت.');
+        return data;
+      } catch (err) {
+        setError(err);
+        pushToast('error', err.message || 'پایان تمرکز ناموفق بود.');
+        throw err;
+      } finally {
+        setSwitching(false);
+      }
+    },
+    [refresh, pushToast]
+  );
+
   return {
     refresh,
     switchFocus,
+    clearFocus,
     switching,
     error: error instanceof ApiError ? error : null,
   };

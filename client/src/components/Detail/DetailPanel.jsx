@@ -1,22 +1,23 @@
-import { useEffect, useState } from 'react';
-import { Save, Trash2, FileText } from 'lucide-react';
+import { useEffect, useState, useCallback } from 'react';
 import { useItem } from '../../hooks/useItem.js';
 import { useAppStore } from '../../store/useAppStore.js';
-import { buildBodyWithLog, extractLogRawText, stripLogFromBody, appendWorkNoteBlock } from '../../lib/format.js';
+import { extractLogRawText } from '../../lib/format.js';
+import {
+  buildBodySections,
+  parseChecklistFromBody,
+  stripStructuredSections,
+} from '../../lib/checklist.js';
 import { api } from '../../api/client.js';
 import { Button } from '../ui/Button.jsx';
 import { Card, CardBody } from '../ui/Card.jsx';
 import { Skeleton, EmptyState, Spinner } from '../ui/Feedback.jsx';
 import { Modal } from '../ui/Modal.jsx';
+import { Icon } from '../ui/Icon.jsx';
 import { FrontmatterEditor } from './FrontmatterEditor.jsx';
-import { TaskNotes } from './TaskNotes.jsx';
+import { ChecklistEditor } from './ChecklistEditor.jsx';
 import { CurrentFocusToggle } from './CurrentFocusToggle.jsx';
 import { LogTimeline } from './LogTimeline.jsx';
 
-/**
- * Controller panel for the selected item. Composes all the editors and wires
- * up Save (POST /api/item — never touches is_current) and permanent delete.
- */
 export function DetailPanel({ path }) {
   const { item, loading, error, reload, save, remove } = useItem(path);
   const pushToast = useAppStore((s) => s.pushToast);
@@ -24,24 +25,42 @@ export function DetailPanel({ path }) {
 
   const [fmDraft, setFmDraft] = useState(null);
   const [fmDirty, setFmDirty] = useState(false);
-  const [notesDraft, setNotesDraft] = useState(null);
   const [logDraft, setLogDraft] = useState(null);
+  const [checklistItems, setChecklistItems] = useState(null);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  // Reset drafts when item changes.
   useEffect(() => {
     setFmDraft(null);
     setFmDirty(false);
-    setNotesDraft(null);
     setLogDraft(null);
+    setChecklistItems(null);
   }, [path]);
+
+  const composeBody = useCallback(
+    (overrides = {}) => {
+      if (!item) return '';
+      const pre = stripStructuredSections(item.body);
+      const logRaw =
+        overrides.logRaw !== undefined
+          ? overrides.logRaw
+          : logDraft !== null
+            ? logDraft
+            : extractLogRawText(item.body);
+      const checklist =
+        overrides.checklist !== undefined
+          ? overrides.checklist
+          : checklistItems ?? parseChecklistFromBody(item.body);
+      return buildBodySections({ preContent: pre, checklistItems: checklist, logRawText: logRaw });
+    },
+    [item, logDraft, checklistItems]
+  );
 
   if (!path) {
     return (
       <Card>
         <EmptyState
-          icon={FileText}
+          icon="fileText"
           title="تسکی انتخاب نشده"
           description="از درخت پروژه یک تسک باز کنید یا تسک جدید بسازید."
         />
@@ -54,7 +73,7 @@ export function DetailPanel({ path }) {
       return (
         <Card>
           <EmptyState
-            icon={FileText}
+            icon="fileText"
             title="بارگذاری تسک ناموفق بود"
             description={error.message}
             action={<Button variant="secondary" onClick={reload}>تلاش دوباره</Button>}
@@ -64,12 +83,23 @@ export function DetailPanel({ path }) {
     }
     return (
       <Card>
-        <CardBody>
-          <Skeleton className="h-8 w-1/2" />
-          <div className="mt-4 space-y-3">
-            <Skeleton className="h-9 w-full" />
-            <Skeleton className="h-9 w-full" />
-            <Skeleton className="h-64 w-full" />
+        <CardBody className="p-0">
+          <div className="flex flex-col lg:flex-row">
+            <div className="min-w-0 flex-1 p-5">
+              <Skeleton className="h-8 w-1/2" />
+              <div className="mt-4 space-y-3">
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-40 w-full" />
+              </div>
+            </div>
+            <div className="w-full shrink-0 p-4 lg:w-[360px]">
+              <Skeleton className="h-6 w-24" />
+              <div className="mt-4 space-y-3">
+                <Skeleton className="h-20 w-full" />
+                <Skeleton className="h-20 w-full" />
+              </div>
+            </div>
           </div>
         </CardBody>
       </Card>
@@ -80,7 +110,7 @@ export function DetailPanel({ path }) {
     return (
       <Card>
         <EmptyState
-          icon={FileText}
+          icon="fileText"
           title="بارگذاری تسک ناموفق بود"
           description={error.message}
           action={<Button variant="secondary" onClick={reload}>تلاش دوباره</Button>}
@@ -96,17 +126,11 @@ export function DetailPanel({ path }) {
     setFmDirty(dirty);
   };
 
-  const handleNotesChange = (val) => {
-    setNotesDraft(val);
-  };
-
   const handleLogChange = async (val) => {
     setLogDraft(val);
     setSaving(true);
     try {
-      const notes = notesDraft !== null ? notesDraft : stripLogFromBody(item.body);
-      const body = buildBodyWithLog(notes, val);
-      await save({ frontmatter: {}, body });
+      await save({ frontmatter: {}, body: composeBody({ logRaw: val }) });
       setLogDraft(null);
       pushToast('success', 'تاریخچه ذخیره شد.');
     } catch (err) {
@@ -116,19 +140,26 @@ export function DetailPanel({ path }) {
     }
   };
 
-  const handleAddWorkEntry = async (text) => {
+  const handleChecklistAutoSave = async (items) => {
+    setChecklistItems(items);
     setSaving(true);
     try {
-      const notes = notesDraft !== null ? notesDraft : stripLogFromBody(item.body);
-      const nextNotes = appendWorkNoteBlock(notes, text);
+      await save({ frontmatter: {}, body: composeBody({ checklist: items }) });
+      pushToast('success', 'چک‌لیست ذخیره شد.');
+    } catch (err) {
+      pushToast('error', err.message || 'ذخیره چک‌لیست ناموفق بود.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
-      const updated = await api.appendLogNote({ path, text });
-      const logRaw = extractLogRawText(updated.body);
-      const body = buildBodyWithLog(nextNotes, logRaw);
-      await save({ frontmatter: {}, body });
-      setNotesDraft(null);
+  const handleAddWorkEntry = async (entry) => {
+    setSaving(true);
+    try {
+      await api.appendLogEntry({ path, ...entry });
       setLogDraft(null);
-      pushToast('success', 'کار در تاریخچه و یادداشت ثبت شد.');
+      await reload();
+      pushToast('success', 'کار در تاریخچه ثبت شد.');
     } catch (err) {
       pushToast('error', err.message || 'ثبت کار ناموفق بود.');
     } finally {
@@ -136,23 +167,14 @@ export function DetailPanel({ path }) {
     }
   };
 
-  const resolvedNotes = notesDraft !== null ? notesDraft : stripLogFromBody(item.body);
   const resolvedLog = logDraft !== null ? logDraft : extractLogRawText(item.body);
-
-  const isBodyDirty = () => {
-    if (notesDraft !== null && notesDraft !== stripLogFromBody(item.body)) return true;
-    return false;
-  };
+  const resolvedChecklist = checklistItems ?? parseChecklistFromBody(item.body);
 
   const handleSave = async () => {
     setSaving(true);
     try {
       const fmToSave = fmDraft && fmDirty ? fmDraft : null;
-      const notes = notesDraft !== null ? notesDraft : stripLogFromBody(item.body);
-      const logRaw = logDraft !== null ? logDraft : extractLogRawText(item.body);
-      const body = buildBodyWithLog(notes, logRaw);
-      await save({ frontmatter: fmToSave || {}, body });
-      setNotesDraft(null);
+      await save({ frontmatter: fmToSave || {}, body: composeBody() });
       setLogDraft(null);
       setFmDirty(false);
       pushToast('success', 'ذخیره شد.');
@@ -176,53 +198,67 @@ export function DetailPanel({ path }) {
     }
   };
 
-  const dirty = fmDirty || isBodyDirty();
+  const dirty = fmDirty;
 
   return (
     <Card>
-      <CardBody>
-        {/* Header row: title + current-focus toggle */}
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-caption text-pm-text-tertiary pm-ltr">{path}</p>
-            <h2 className="text-title-lg text-pm-text-primary">
-              {fmDraft?.title || item.frontmatter?.title || item.path}
-            </h2>
+      <CardBody className="p-0">
+        <div className="flex flex-col lg:flex-row lg:items-start">
+          <div className="min-w-0 flex-1 p-5">
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-title-lg text-[var(--accent-navy)]">
+                  {fmDraft?.title || item.frontmatter?.title || item.path}
+                </h2>
+              </div>
+              <CurrentFocusToggle
+                path={path}
+                isCurrent={isCurrent}
+                onChanged={async () => {
+                  setLogDraft(null);
+                  await reload();
+                }}
+              />
+            </div>
+
+            <div className="neu-concave mb-5 p-4">
+              <FrontmatterEditor frontmatter={item.frontmatter || {}} onChange={handleFmChange} />
+            </div>
+
+            <div className="neu-concave mb-5 p-4">
+              <ChecklistEditor
+                body={item.body}
+                items={resolvedChecklist}
+                onAutoSave={handleChecklistAutoSave}
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-4">
+              <Button variant="danger" size="sm" onClick={() => setConfirmDelete(true)}>
+                <Icon name="trash" size={16} />
+                حذف تسک
+              </Button>
+              <Button onClick={handleSave} disabled={saving || !dirty}>
+                {saving ? <Spinner size={16} /> : <Icon name="save" size={16} />}
+                ذخیره
+              </Button>
+            </div>
           </div>
-          <CurrentFocusToggle path={path} isCurrent={isCurrent} onChanged={reload} />
-        </div>
 
-        {/* Frontmatter */}
-        <div className="mb-5 rounded-pm-md border border-pm-border bg-pm-bg-subtle/40 p-4">
-          <FrontmatterEditor frontmatter={item.frontmatter || {}} onChange={handleFmChange} />
-        </div>
-
-        {/* Optional static notes */}
-        <div className="mb-5 rounded-pm-md border border-pm-border p-4">
-          <TaskNotes body={item.body} onChange={handleNotesChange} />
-        </div>
-
-        {/* Activity roadmap + editable log */}
-        <div className="mb-5 rounded-pm-md border border-pm-border p-4">
-          <LogTimeline
-            body={item.body}
-            notes={resolvedNotes}
-            logRawText={resolvedLog}
-            onLogChange={handleLogChange}
-            onAddWork={handleAddWorkEntry}
-          />
-        </div>
-
-        {/* Action bar */}
-        <div className="flex items-center justify-between border-t border-pm-border pt-4">
-          <Button variant="danger" size="sm" onClick={() => setConfirmDelete(true)}>
-            <Trash2 size={16} />
-            حذف تسک
-          </Button>
-          <Button onClick={handleSave} disabled={saving || !dirty}>
-            {saving ? <Spinner size={16} /> : <Save size={16} />}
-            ذخیره
-          </Button>
+          <aside
+            className="neu-concave m-4 flex w-auto shrink-0 flex-col lg:sticky lg:top-5 lg:m-4 lg:w-[360px] lg:max-h-[calc(100vh-9rem)] lg:self-start"
+            aria-label="تاریخچه تسک"
+          >
+            <div className="flex min-h-0 flex-1 flex-col p-4 lg:max-h-[inherit]">
+              <LogTimeline
+                variant="side"
+                body={item.body}
+                logRawText={resolvedLog}
+                onLogChange={handleLogChange}
+                onAddWork={handleAddWorkEntry}
+              />
+            </div>
+          </aside>
         </div>
       </CardBody>
 
@@ -238,7 +274,7 @@ export function DetailPanel({ path }) {
           </>
         }
       >
-        <p className="text-body-sm text-pm-text-secondary">
+        <p className="text-body-sm text-[var(--text-muted)]">
           این تسک برای همیشه حذف می‌شود و قابل بازیابی نیست. ادامه می‌دهید؟
         </p>
       </Modal>

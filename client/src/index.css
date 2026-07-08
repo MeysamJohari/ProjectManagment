@@ -1,82 +1,92 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import './styles/neu-tokens.css';
+@import './styles/neu-theme.css';
+@import './styles/neu-components.css';
 
 @layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  html {
+    font-family: var(--font-sans);
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg);
+    color: var(--text-dark);
+    font-family: 'Vazirmatn', Tahoma, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
   button,
   input,
   select,
   textarea,
   fieldset {
-    border-radius: 10px;
+    border-radius: var(--radius-sm);
   }
 }
 
-/* ── PM UI Kit design tokens (CSS variables for non-Tailwind contexts) ── */
-:root {
-  --pm-brand: #7c6bf0;
-  --pm-bg-app: #f4f6f9;
-  --pm-text-secondary: #6b7c93;
-}
-
-html,
-body,
-#root {
-  height: 100%;
-}
-
-body {
-  margin: 0;
-  background-color: var(--pm-bg-app);
-  color: #2e3a4a;
-  font-family: 'Vazirmatn', Tahoma, system-ui, sans-serif;
-  letter-spacing: normal;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-}
-
-/* LTR islands inside RTL (file paths, timestamps) */
+.num,
 .pm-ltr {
+  font-family: 'JetBrains Mono', 'Vazirmatn', monospace;
   direction: ltr;
   unicode-bidi: isolate;
 }
 
-/* ── Scrollbar (UI Kit §10) ── */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: var(--shadow-dark);
   border-radius: 10px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: var(--text-faint);
 }
 
-/* ── Accessibility: keyboard focus ring ── */
 .focus-ring:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--pm-brand);
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px var(--focus-ring-color);
 }
 
-/* ── Markdown editor (react-md-editor) light theme tweaks ── */
+.neu-overlay {
+  background: var(--overlay-bg);
+}
+
+/* ── Markdown editor (react-md-editor) neumorphic tweaks ── */
 .pm-markdown-editor .w-md-editor {
-  background-color: #fff !important;
-  border-radius: 10px !important;
-  border: 1px solid #e2e8f0 !important;
-  box-shadow: none !important;
+  background-color: var(--bg) !important;
+  border-radius: var(--radius-md) !important;
+  border: none !important;
+  box-shadow:
+    inset var(--inset-dist) var(--inset-dist) var(--inset-blur) var(--shadow-dark),
+    inset calc(var(--inset-dist) * -1) calc(var(--inset-dist) * -1) var(--inset-blur)
+      var(--shadow-light) !important;
   font-family: 'Vazirmatn', Tahoma, sans-serif !important;
   overflow: hidden;
 }
 
 .pm-markdown-editor .w-md-editor-toolbar {
   direction: rtl;
-  background: #f8fafc !important;
-  border-bottom: 1px solid #e2e8f0 !important;
+  background: var(--bg) !important;
+  border-bottom: none !important;
+  box-shadow:
+    inset 0 -3px 6px var(--shadow-dark),
+    inset 0 3px 6px var(--shadow-light) !important;
   padding: 4px 8px !important;
 }
 
@@ -90,10 +100,11 @@ body {
   direction: rtl !important;
   text-align: right !important;
   font-family: 'Vazirmatn', Tahoma, sans-serif !important;
-  font-size: 15px !important;
+  font-size: calc(15px * var(--font-scale)) !important;
   line-height: 2 !important;
   letter-spacing: 0 !important;
   word-spacing: 0.05em;
+  color: var(--text-dark) !important;
 }
 
 .pm-markdown-editor .w-md-editor-text-input {
@@ -105,17 +116,16 @@ body {
   direction: rtl;
   text-align: right;
   padding: 16px 18px !important;
-  background: #fafbfc !important;
+  background: var(--bg) !important;
 }
 
-/* Persian-friendly rendered markdown */
 .pm-markdown-editor .wmde-markdown {
   direction: rtl;
   text-align: right;
   font-family: 'Vazirmatn', Tahoma, sans-serif !important;
-  font-size: 15px !important;
+  font-size: calc(15px * var(--font-scale)) !important;
   line-height: 2 !important;
-  color: #2e3a4a;
+  color: var(--text-dark);
   word-break: break-word;
 }
 
@@ -134,12 +144,18 @@ body {
   margin: 1.25em 0 0.65em;
   font-weight: 700;
   line-height: 1.5;
-  color: #1e293b;
+  color: var(--accent-navy);
 }
 
-.pm-markdown-editor .wmde-markdown h1 { font-size: 1.35em; }
-.pm-markdown-editor .wmde-markdown h2 { font-size: 1.2em; }
-.pm-markdown-editor .wmde-markdown h3 { font-size: 1.08em; }
+.pm-markdown-editor .wmde-markdown h1 {
+  font-size: 1.35em;
+}
+.pm-markdown-editor .wmde-markdown h2 {
+  font-size: 1.2em;
+}
+.pm-markdown-editor .wmde-markdown h3 {
+  font-size: 1.08em;
+}
 
 .pm-markdown-editor .wmde-markdown ul,
 .pm-markdown-editor .wmde-markdown ol {
@@ -158,10 +174,10 @@ body {
 .pm-markdown-editor .wmde-markdown blockquote {
   margin: 0 0 1em;
   padding: 0.5em 1em;
-  border-right: 3px solid #7c6bf0;
+  border-right: 3px solid var(--accent-blue);
   border-left: none;
-  background: #f5f3ff;
-  color: #475569;
+  background: color-mix(in srgb, var(--accent-blue) 12%, var(--bg));
+  color: var(--text-muted);
 }
 
 .pm-markdown-editor .wmde-markdown code {
@@ -176,18 +192,21 @@ body {
   text-align: left;
   margin: 0 0 1em;
   padding: 12px 14px;
-  border-radius: 8px;
-  background: #1e293b !important;
+  border-radius: var(--radius-sm);
+  background: var(--accent-navy) !important;
+  box-shadow:
+    inset 3px 3px 6px var(--shadow-dark),
+    inset -3px -3px 6px var(--shadow-light);
 }
 
 .pm-markdown-editor .wmde-markdown hr {
   margin: 1.25em 0;
   border: none;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--shadow-dark);
 }
 
 .pm-markdown-editor .wmde-markdown a {
-  color: #7c6bf0;
+  color: var(--accent-blue);
   text-decoration: underline;
   text-underline-offset: 2px;
 }

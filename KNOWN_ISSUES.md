@@ -35,6 +35,88 @@
 
 ## ۱. موارد رفع‌شده (Fixed)
 
+### #13 — بعد از پایان تمرکز، کار در تاریخچه دیده نمی‌شد [FIXED]
+**تاریخ:** 2026-07-08
+**ناحیه:** `client/src/components/Detail/DetailPanel.jsx`, `LogTimeline.jsx`
+**شدت:** High
+**علامت (Symptom):** کاربر عنوان/توضیح را در مودال پایان تمرکز وارد می‌کرد ولی چیزی در تاریخچه ظاهر نمی‌شد.
+
+**علت ریشه‌ای (Root cause):** وقتی `logDraft !== null` بود، `resolvedLog` متن draft قدیمی را به `LogTimeline` می‌داد و body تازه‌ی سرور (با خطوط `work:` / `focus:stopped`) نادیده گرفته می‌شد. همچنین ویرایش فقط به‌صورت خام («ویرایش دستی») بود و کارت‌های work کم‌وضوح بودند.
+
+**راه‌حل (Fix):** بعد از `clearFocus`، `setLogDraft(null)` سپس `reload`؛ حذف ویرایش دستی؛ ویرایش عنوان/توضیح با آیکون مداد روی هر کارت.
+
+**درس‌آموخته (Lesson):** هر جا client draft روی دادهٔ سرور اولویت دارد (`logDraft`، drafts مشابه)، بعد از mutation سروری که همان بخش را عوض می‌کند حتماً draft را clear کن — وگرنه UI کهنه می‌ماند.
+
+### #12 — آیکون «جمع کردن منو» در سایدبار خالی [FIXED]
+**تاریخ:** 2026-07-07
+**ناحیه:** `client/src/components/ui/Icon.jsx`, `client/src/components/layout/Sidebar.jsx`
+**شدت:** Low
+**علام (Symptom):** دکمهٔ chevron بالای سایدبار فقط پس‌زمینهٔ خالی داشت؛ آیکون دیده نمی‌شد.
+
+**علت ریشه‌ای (Root cause):** `Sidebar` از `Icon name="chevronRight"` استفاده می‌کند ولی `chevronRight` در `ICON_MAP` نبود؛ `resolveIcon` نام camelCase را برمی‌گرداند → کلاس نامعتبر `fa-chevronRight` (Font Awesome فقط `fa-chevron-right`).
+
+**راه‌حل (Fix):** افزودن `chevronRight: 'chevron-right'` به `ICON_MAP`.
+
+**درس‌آموخته (Lesson):** هر alias جدید در `Icon.jsx` باید صریحاً در `ICON_MAP` ثبت شود؛ fallback به نام camelCase برای FA کار نمی‌کند.
+
+### #11 — پارس اشتباه ورودی «کار» دارای لینک (regex حریص) [FIXED]
+**تاریخ:** 2026-07-07
+**ناحیه:** `shared/log.js` — `parseLogLine` (الگوی `work:`)
+**شدت:** Medium
+
+**علّتام (Symptom):** برای رویداد `work:` که لینک داشت، فیلد «توضیحات» در تایم‌لاین شامل بخشِ لینک هم می‌شد (مثلاً `stats route" | link:"http://x`) و لینک درست جدا نمی‌شد. تست واحد `shared/__tests__/log.test.js` این را گرفت.
+
+**علت ریشه‌ای (Root cause):** گروه توضیحات در regex حریص بود: `..."(.*)"(.*)$`. چون توضیحات هرگز شامل `"` نیست (در سازنده به `'` تبدیل می‌شود)، گروه حریص تا آخرین `"` رشته (انتهای لینک) پیش می‌رفت و بخش لینک را می‌بلعید.
+
+**راه‌حل (Fix):** گروه توضیحات را non-greedy کردیم: `..."(.*?)"(.*)$`. حالا توضیحات تا اولین `"` بسته می‌شود و بقیه (شامل `| link:"..."`) به گروه سوم می‌رود و `parseWorkExtras` لینک را استخراج می‌کند.
+
+**درس‌آموخته (Lesson):** **در پارس فیلدهای محصورشده با `"`, گروه داخلی را non-greedy (`.*?`) بگیر** تا به کوتاه‌ترین بستهٔ ممکن قناعت کند؛ حریص‌بودن وقتی چند فیلد نقل‌قولی پشت‌سر هم‌اند، فیلدهای بعدی را می‌بلعد. تست round-trip (ساخت→پارس) برای فرمت‌های سفارشی این نوع باگ را زود می‌گیرد.
+
+### #9 — بعد از ساخت پوشه، درخت می‌پرید و همه پوشه‌ها بسته می‌شد [FIXED]
+**تاریخ:** 2026-07-07
+**ناحیه:** `client/src/components/Sidebar/TreeNode.jsx`، `client/src/hooks/useTree.js`، `client/src/store/useAppStore.js`
+**شدت:** High
+
+**علّتام (Symptom):** با Enter یا «افزودن» برای پوشه جدید، پوشه ساخته می‌شد ولی UI از حالت افزودن خارج می‌شد و همه پوشه‌های باز بسته می‌شدند.
+
+**علت ریشه‌ای (Root cause):** (۱) `open` هر `TreeNode` state محلی بود — با `bumpTree()` کل درخت unmount/remount می‌شد و state از بین می‌رفت. (۲) `useTree` در هر refresh کل `loading=true` می‌گذاشت و skeleton جایگزین درخت می‌شد.
+
+**راه‌حل (Fix):**
+1. `expandedTreePaths` در Zustand + `expandTreePaths` بعد از ساخت پوشه/تسک.
+2. `useTree`: skeleton فقط بار اول؛ refreshهای بعدی درخت را درجا به‌روز می‌کنند.
+3. `await` روی ساخت پوشه قبل از بستن فرم inline.
+
+**درس‌آموخته (Lesson):** state باز/بسته درخت را global نگه دار اگر درخت با key/version دوباره mount می‌شود؛ برای refetch داده، loading تمام‌صفحه نزن.
+
+### #10 — سایدبار موبایل همیشه باز بود / ریسایز کار نمی‌کرد [FIXED]
+**تاریخ:** 2026-07-07
+**ناحیه:** `client/src/components/layout/Sidebar.jsx`
+**شدت:** High
+
+**علّتام (Symptom):** در موبایل منو تمام صفحه را می‌گرفت؛ در دسکتاپ کشیدن لبه برای تغییر عرض کار نمی‌کرد.
+
+**علت ریشه‌ای (Root cause):** (۱) `end-0` در `dir=rtl` یعنی **چپ** فیزیکی — نه راست؛ drawer اشتباه جا می‌خورد و `translate-x-full` آن را پنهان نمی‌کرد. (۲) Fragment چند فرزند به flex می‌داد. (۳) یک aside هم `fixed` هم `md:relative` — تداخل breakpoint.
+
+**راه‌حل (Fix):** دو حالت جدا: دسکتاپ `md:flex` در flex با `pointer` resize؛ موبایل `fixed right-0` + `translate-x-full` و فقط با همبرگر. wrapper واحد برای flex child. `useIsDesktop` با matchMedia.
+
+**درس‌آموخته (Lesson):** در RTL برای «سمت راست صفحه» از `right-0` یا `start-0` استفاده کن — نه `end-0`. responsive drawer و desktop column را جدا render کن.
+
+### #8 — UI ناگهان تیره شد بدون تغییر کد تم [FIXED]
+**تاریخ:** 2026-07-07
+**ناحیه:** `client/src/index.css`، `client/tailwind.config.js`، `client/src/lib/theme.js`، `client/src/components/layout/TopBar.jsx`
+**شدت:** Medium
+
+**علّتام (Symptom):** اپ از light به dark تبدیل شد در حالی که تغییرات اخیر (DetailPanel، LogTimeline، …) هیچ CSS تم را عوض نکرده بود.
+
+**علت ریشه‌ای (Root cause):** پروژه از ابتدا فقط light بود و `color-scheme` صریح روی `:root` تنظیم نشده بود. در ویندوز/کروم با «Auto Dark Mode for Web Contents» یا تم تیرهٔ سیستم، مرورگر صفحات بدون `color-scheme: light` را خودکار تیره می‌کند — حتی وقتی Tailwind رنگ‌های light ثابت دارد. رنگ‌های hardcoded مثل `bg-white` هم در حالت تیرهٔ مرورگر ناهماهنگ می‌ماندند.
+
+**راه‌حل (Fix):**
+1. توکن‌های PM به CSS variables منتقل شد؛ Tailwind از `var(--pm-*)` استفاده می‌کند.
+2. `color-scheme: light` در `:root` و `color-scheme: dark` در `.dark`.
+3. toggle تم در TopBar + persist در `localStorage` (`pm-theme`) + اسکript inline در `index.html` برای جلوگیری از flash.
+
+**درس‌آموخته (Lesson):** برای UI light-only همیشه `color-scheme: light` روی root بگذار؛ اگر تم سوییچ‌پذیر می‌خواهی، رنگ‌ها را CSS variable کن نه hex ثابت در Tailwind — و `bg-white` را با `bg-pm-bg-surface` جایگزین کن.
+
 ### #7 — ثبت کار در یادداشت می‌ماند ولی تاریخچه خالی بود [FIXED]
 **تاریخ:** 2026-07-01
 **ناحیه:** `client/src/lib/format.js` — `stripLogFromBody()`؛ `server/routes/item.js` — `POST /api/item/log`
