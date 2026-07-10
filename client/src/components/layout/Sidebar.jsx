@@ -137,7 +137,7 @@ function SidebarPanel({
 
 
 
-      <div className={`shrink-0 ${collapsed ? 'px-2 pb-2 pt-1' : 'px-3 pt-1 pb-2'}`}>
+      <div className={`shrink-0 ${collapsed ? 'px-2 pb-2 pt-2' : 'px-3 pt-2 pb-2'}`}>
 
         <nav className="side-nav-list">
 

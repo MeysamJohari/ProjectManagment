@@ -10,18 +10,12 @@ import { Icon } from '../ui/Icon.jsx';
 import { LiveClock } from '../ui/LiveClock.jsx';
 import { PomodoroCard } from './PomodoroCard.jsx';
 import { toFa, dueLabel, slugify } from '../../lib/format.js';
+import { DUE_TONE_BADGE } from '../../lib/constants.js';
 
 const INBOX_PATH = '_inbox';
 
-const DUE_TONE_BADGE = {
-  overdue: 'soft-red',
-  today: 'soft-orange',
-  soon: 'soft-blue',
-  normal: 'soft-purple',
-};
-
 export function TodayView() {
-  const { current, overdue, today, upcoming, loading, refresh } = useToday();
+  const { currents, overdue, today, upcoming, loading, refresh } = useToday();
   const select = useAppStore((s) => s.select);
   const setView = useAppStore((s) => s.setView);
   const pushToast = useAppStore((s) => s.pushToast);
@@ -32,7 +26,8 @@ export function TodayView() {
   const [submitting, setSubmitting] = useState(false);
 
   const open = (path) => select(path);
-  const totalCount = overdue.length + today.length + upcoming.length + (current ? 1 : 0);
+  const focusCount = currents.length;
+  const totalCount = overdue.length + today.length + upcoming.length + focusCount;
 
   const cancelAdd = () => {
     setAdding(null);
@@ -144,35 +139,44 @@ export function TodayView() {
 
       <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          {current ? (
+          {focusCount > 0 ? (
             <Card className="h-full">
               <CardBody>
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <div className="mb-2 flex items-center gap-1.5 text-body-sm font-medium text-[var(--accent-blue)]">
-                      <Icon name="crosshair" size={16} />
-                      اکنون روی این کار می‌کنید
-                    </div>
-                    <h2 className="text-title-lg text-[var(--accent-navy)]">
-                      {current.frontmatter?.title || current.path}
-                    </h2>
-                    {current.since && (
-                      <div className="mt-2 inline-flex items-center gap-1.5 text-body-sm text-[var(--text-muted)]">
-                        <Icon name="clock" size={14} className="text-[var(--accent-blue)]" />
-                        زمان این جلسه:
-                        <LiveClock since={current.since} className="text-[var(--accent-navy)]" />
-                      </div>
-                    )}
-                    {current.frontmatter?.last_note && (
-                      <p className="neu-concave mt-3 max-h-32 overflow-y-auto whitespace-pre-wrap break-words px-3 py-2 text-body-sm text-[var(--text-muted)]">
-                        {current.frontmatter.last_note}
-                      </p>
-                    )}
-                  </div>
-                  <Button className="shrink-0 whitespace-nowrap" onClick={() => open(current.path)}>
-                    باز کردن
-                  </Button>
+                <div className="mb-3 flex items-center gap-1.5 text-body-sm font-medium text-[var(--accent-blue)]">
+                  <Icon name="crosshair" size={16} />
+                  {focusCount > 1
+                    ? `تمرکزهای فعال (${toFa(focusCount)})`
+                    : 'اکنون روی این کار می‌کنید'}
                 </div>
+                <ul className="flex flex-col gap-3">
+                  {currents.map((c) => (
+                    <li
+                      key={c.path}
+                      className="neu-concave flex items-start justify-between gap-3 rounded-[var(--radius-md)] px-3 py-3"
+                    >
+                      <div className="min-w-0">
+                        <h2 className="text-title text-[var(--accent-navy)]">
+                          {c.frontmatter?.title || c.path}
+                        </h2>
+                        {c.since && (
+                          <div className="mt-1.5 inline-flex items-center gap-1.5 text-body-sm text-[var(--text-muted)]">
+                            <Icon name="clock" size={14} className="text-[var(--accent-blue)]" />
+                            زمان این جلسه:
+                            <LiveClock since={c.since} className="text-[var(--accent-navy)]" />
+                          </div>
+                        )}
+                        {c.frontmatter?.last_note && (
+                          <p className="mt-2 max-h-24 overflow-y-auto whitespace-pre-wrap break-words text-body-sm text-[var(--text-muted)]">
+                            {c.frontmatter.last_note}
+                          </p>
+                        )}
+                      </div>
+                      <Button className="shrink-0 whitespace-nowrap" size="sm" onClick={() => open(c.path)}>
+                        باز کردن
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
               </CardBody>
             </Card>
           ) : (
@@ -180,7 +184,7 @@ export function TodayView() {
               <EmptyState
                 icon="crosshair"
                 title="تمرکزی تنظیم نشده"
-                description="یک تسک را باز کنید و روی «این رو الان دارم کار می‌کنم» بزنید."
+                description="یک تسک را باز کنید و روی «این رو الان دارم کار می‌کنم» بزنید. تا ۴ تسک همزمان."
               />
             </Card>
           )}
@@ -188,7 +192,7 @@ export function TodayView() {
         <PomodoroCard />
       </div>
 
-      {totalCount === (current ? 1 : 0) ? (
+      {totalCount === focusCount ? (
         <Card>
           <EmptyState
             icon="fileText"

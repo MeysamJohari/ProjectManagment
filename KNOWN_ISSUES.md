@@ -35,6 +35,154 @@
 
 ## ۱. موارد رفع‌شده (Fixed)
 
+### #25 — سایه کارت‌های BoardView در ستون‌ها بریده می‌شد [FIXED]
+**تاریخ:** 2026-07-10
+**ناحیه:** `client/src/components/Board/BoardView.jsx`
+**شدت:** Low
+**علامت (Symptom):** سایهٔ `neu-convex` کارت‌های تسک در ستون‌های کانبان ناقص یا چسبیده به لبهٔ لیست اسکرول دیده می‌شد.
+
+**علت ریشه‌ای (Root cause):** کانتینر `overflow-y-auto` داخل هر ستون بدون padding بود؛ `box-shadow` کارت‌ها بیرون از جعبهٔ اسکرول clipping می‌شد — همان الگوی #14 / LogTimeline.
+
+**راه‌حل (Fix):** `p-3` روی لیست اسکرول ستون (کافی برای سایهٔ نرم کارت‌های تو در تو؛ هدر ستون و DnD دست‌نخورده). قبلاً `p-1.5` بود؛ برای نمایش بهتر سایه به `p-3` (12px) افزایش یافت.
+
+**درس‌آموخته (Lesson):** هر `overflow-y-auto` که فرزند `neu-convex` دارد باید padding داخلی داشته باشد؛ برای کارت‌های تو در تو ~4–12px (`p-1` / `p-3`) کافی است؛ برای اسکرولر اصلی محتوا ~24px (#14).
+
+### #24 — بازگشت فلش دوبل Select بعد از revert #23 [FIXED]
+**تاریخ:** 2026-07-10
+**ناحیه:** `client/src/styles/neu-components.css`
+**شدت:** Low
+**علامت (Symptom):** فیلدهای وضعیت/اولویت در `FrontmatterEditor` دوباره دو فلش رو‌به‌پایین نشان می‌دادند (native + سفارشی).
+
+**علت ریشه‌ای (Root cause):** revert مربوط به #23 کل استایل opaque/`appearance` را با هم برداشت؛ `appearance: none` (رفع #15) همراه با `background: var(--bg)` حذف شد، در حالی که آیکون سفارشی `chevronDown` در `Select` باقی ماند — فلش native مرورگر دوباره ظاهر شد.
+
+**راه‌حل (Fix):** فقط `appearance: none` + `-webkit-appearance` / `-moz-appearance` + `background-image: none` روی `.field .neu-concave select` و `.neu-concave > select` بازگردانده شد؛ `background: transparent` روی کنترل‌ها حفظ شد (بدون opaque fill).
+
+**درس‌آموخته (Lesson):** هنگام revert یک آزمایش استایل، ویژگی‌های مستقل را جدا نگه دار — `appearance: none` برای فلش سفارشی لازم است و نباید با حذف `background: var(--bg)` پاک شود. قانون skill: custom chevron ⇒ همیشه `appearance: none`؛ داخل `.neu-concave` هرگز opaque bg روی فرزند.
+
+### #23 — کنتراست پایین Select / JalaliDatePicker در dark mode [REVERTED]
+**تاریخ:** 2026-07-10
+**ناحیه:** `client/src/styles/neu-components.css`, `client/src/components/ui/JalaliDatePicker.jsx`
+**شدت:** High
+**علامت (Symptom):** در تم dark، dropdown وضعیت/اولویت و ورودی تاریخ شمسی پس‌زمینه سفید/روشن داشتند در حالی که متن رنگ dark-mode (روشن) بود — خوانایی بسیار ضعیف.
+
+**علت ریشه‌ای (Root cause):** کنترل‌های داخل `.neu-concave` با `background: transparent` استایل شده بودند تا سطح والد دیده شود. مرورگر (به‌ویژه `<select>` روی Windows) گاهی face کنترل را با پس‌زمینهٔ opaque روشن سیستم می‌کشد؛ در عین حال `color: var(--text-dark)` در dark روشن است. نتیجه: متن روشن روی سفید.
+
+**راه‌حل ناموفق (Attempted fix — reverted):** `background-color: var(--bg)` روی input/textarea/select + `appearance: none` + overrideهای datepicker. این پس‌زمینهٔ opaque فرزند، سطح و سایهٔ inset والد `.neu-concave` را می‌پوشاند — فیلدها تخت و بدون چاه نئومورفیک دیده می‌شدند (متن روی پس‌زمینهٔ صفحه شناور).
+
+**وضعیت فعلی:** استایل فرم به حالت قبل از #23 برگشت (`background: transparent` روی کنترل‌ها؛ بدون override opaque روی select/datepicker). ظاهر چاه‌های `neu-concave` دوباره درست است. کنتراست dark-mode select هنوز OPEN است — راه‌حل بعدی نباید پس‌زمینهٔ opaque روی فرزند داخل `.neu-concave` بگذارد. توجه: revert اولیه `appearance: none` را هم حذف کرد و فلش دوبل را برگرداند — جداگانه در #24 رفع شد.
+
+**درس‌آموخته (Lesson):** داخل `.neu-concave` کنترل‌ها باید `background: transparent` بمانند تا inset shadow والد دیده شود. برای کنتراست dark روی native `<select>` راه‌حل جداگانه لازم است (مثلاً wrapper/custom select)، نه `background-color: var(--bg)` روی خود کنترل. هنگام revert، `appearance: none` را اگر chevron سفارشی دارید نگه دارید.
+
+### #22 — TaskCard تاریخ ایجاد مطلق شمسی؛ ابهام با «امروز» [FIXED]
+**تاریخ:** 2026-07-10
+**ناحیه:** `client/src/components/Projects/ProjectsView.jsx`, `client/src/lib/format.js`, `server/lib/files.js`, `server/lib/tree.js`
+**شدت:** Medium
+**علامت (Symptom):** روی TaskCard خط `ایجاد: ۱۹ تیر ۱۴۰۵` (تاریخ مطلق) دیده می‌شد؛ کاربر انتظار زمان نسبی داشت و نگران بود که تاریخ از فیلد اشتباه (mtime / `updated_at`) خوانده شود.
+
+**علت ریشه‌ای (Root cause):** منبع داده درست بود — `collectTasks` → `meta.created_at` از frontmatter (canonical). باگ فیلد اشتباه نبود. مشکل UX: نمایش مطلق شمسی بدون relative label؛ همچنین `.num` روی همان خط (ریسک bidi مثل #18). دفاعی: `writeItem` می‌توانست در تئوری `created_at` را با patch ناقص بازنویسی کند.
+
+**راه‌حل (Fix):** `relativePastFa` («امروز» / «دیروز» / «N روز پیش» / مطلق بعد از ۳۰ روز)؛ TaskCard/TaskRow با پیشوند `ایجاد:` و tooltip مطلق؛ حذف `.num`؛ `writeItem` مقدار موجود `created_at` را immutable نگه می‌دارد؛ `pickDisplayMeta` مقادیر `Date` را به ISO string تبدیل می‌کند.
+
+**درس‌آموخته (Lesson):** تاریخ ایجاد UI فقط از frontmatter `created_at`؛ هرگز mtime/`updated_at`/`due_date`. رشته‌های نسبی فارسی را داخل `.num` نگذار. `created_at` پس از اولین set تغییر نکند.
+
+### #21 — کارت خالی «زمان تمرکز روزانه» با وجود داده تمرکز [FIXED]
+**تاریخ:** 2026-07-10
+**ناحیه:** `client/src/components/Insights/InsightsView.jsx`, `shared/duration.js`, `server/lib/stats.js`, `server/lib/files.js`, `server/routes/current.js`
+**شدت:** High
+**علامت (Symptom):** کارت «زمان تمرکز روزانه» فقط محور/track خالی نشان می‌داد؛ با وجود کار تمرکز دیروز، نوارها و لیست پرکارترین تسک‌ها خالی یا گمراه‌کننده به‌نظر می‌رسیدند.
+
+**علت ریشه‌ای (Root cause):** دو باگ هم‌زمان:
+1. **CSS:** `DailyBars` با `items-end` روی ردیف flex، ارتفاع فرزندان را به محتوا (~`minHeight: 8`) جمع می‌کرد؛ `height: %` پرکننده نسبت به همان ۸px بود → نوارها عملاً نامرئی.
+2. **ترتیب لاگ:** `appendToLog` خطوط را بلافاصله بعد از `## Log` prepend می‌کرد (newest-first). `computeSessions` بدون sort، `stopped` را قبل از `started` می‌دید، stop را نادیده می‌گرفت و جلسه را تا `now` باز می‌گذاشت؛ به‌علاوه `skip_log` اصلاً `focus: stopped` نمی‌نوشت و جلسات یتیم تا ابد در آمار می‌دویدند.
+
+**راه‌حل (Fix):** نوارها با `items-stretch` + fill مطلق از پایین؛ `computeSessions` رویدادها را بر اساس timestamp مرتب می‌کند؛ آمار فقط برای `is_current` جلسهٔ باز می‌شمارد؛ `appendToLog` به انتهای بخش Log می‌نویسد؛ `skip_log` یک `focus: stopped | ""` برای بستن مدت می‌نویسد.
+
+**درس‌آموخته (Lesson):** برای bar chart داخل flex، از `items-end` + `height:%` روی فرزند بدون ارتفاع مشخص استفاده نکن — track را stretch کن و fill را `absolute bottom` بگذار. موتور مدت باید به ترتیب زمانی timestamp وابسته باشد نه ترتیب فایل؛ و هر مسیر clear-focus باید جلسه را برای duration ببندد حتی اگر «بدون ثبت کار» باشد.
+
+### #20 — بج «آخرین» روی قدیمی‌ترین رویداد تاریخچه [FIXED]
+**تاریخ:** 2026-07-10
+**ناحیه:** `client/src/components/Detail/LogTimeline.jsx`
+**شدت:** Medium
+**علامت (Symptom):** بج «آخرین» روی آیتم پایین timeline (قدیمی‌ترین) بود، نه روی رویداد تازه‌ترین در بالای لیست.
+
+**علت ریشه‌ای (Root cause):** لاگ روی دیسک oldest→newest است. `ordered` بدون `reverse` همان ترتیب را نشان می‌داد و `isLatest={i === ordered.length - 1}` آخرین ایندکس آرایهٔ فایل را «آخرین» می‌گرفت — در حالی که UX باید newest-first باشد و بج روی کارت بالای لیست بنشیند.
+
+**راه‌حل (Fix):** `ordered = [...events].reverse()`؛ `isLatest={i === 0}`. ایندکس فایل (`ev.index`) برای `replaceLogLineAt` دست‌نخورده ماند.
+
+**درس‌آموخته (Lesson):** «آخرین در آرایهٔ فایل» ≠ «تازه‌ترین در UI». اگر نمایش reverse می‌شود، بج باید به ایندکس بصری (`0`) وصل شود؛ ایندکس ویرایش را جدا نگه دار.
+
+### #19 — شلوغی captionهای کمکی زیر فیلدهای FrontmatterEditor [FIXED]
+**تاریخ:** 2026-07-10
+**ناحیه:** `client/src/components/Detail/FrontmatterEditor.jsx`
+**شدت:** Low
+**علتام (Symptom):** زیر مهلت، دو خط کمکی (شمسی + «میلادی ذخیره‌شده: …») و زیر برآورد، echo مقدار به‌صورت «X دقیقه» UI را شلوغ می‌کرد.
+
+**علت ریشه‌ای (Root cause):** Field `hint` و spanهای کمکی مقدار ورودی را دوباره برچسب‌گذاری می‌کردند در حالی که label و خود کنترل کافی بودند.
+
+**راه‌حل (Fix):** حذف caption شمسی و echo دقیقه؛ زیر مهلت فقط تاریخ میلادی خام (`YYYY-MM-DD`) بدون پیشوند باقی ماند.
+
+**درس‌آموخته (Lesson):** زیر فیلدهای Frontmatter، از captionهایی که فقط مقدار ورودی را تکرار یا برچسب اضافه می‌زنند پرهیز کن؛ اگر مقدار ذخیره‌شده مفید است، همان مقدار خام را بدون پیشوند نشان بده.
+
+### #18 — ترتیب نادرست تاریخ شمسی در EventCard (روز در انتها) [FIXED]
+**تاریخ:** 2026-07-10
+**ناحیه:** `client/src/components/Detail/LogTimeline.jsx`, `client/src/components/Detail/LogEventModal.jsx`
+**شدت:** Medium
+**علامت (Symptom):** در کارت رویداد تاریخچه، تاریخ مثل `۱۷ تیر ۱۴۰۵، ۱۸:۳۳` با روز (`۱۷`) در انتهای چپ (به‌جای شروع راست در RTL) دیده می‌شد.
+
+**علت ریشه‌ای (Root cause):** خروجی `formatDateTime` (رشتهٔ ترکیبی فارسی+عدد+ویرگول+ساعت) داخل عنصر با کلاس `.num` رندر می‌شد. `.num` در `index.css` مقدار `direction: ltr` + `unicode-bidi: isolate` دارد؛ در جهت LTR اولین توکن (روز) سمت چپ می‌نشیند و ترتیب بصری RTL به‌هم می‌ریزد — همان الگوی #16/#17.
+
+**راه‌حل (Fix):** کلاس `.num` از خطوط تاریخ `formatDateTime` در `EventCard` و `LogEventModal` حذف شد تا متن در جهت RTL والد بماند.
+
+**درس‌آموخته (Lesson):** `.num` فقط برای توکن عددی خالص (شمارنده، ساعت `۱۴:۳۰`، لینک LTR). برای تاریخ شمسی با نام ماه (`formatDateTime` / `formatJalali`) از استایل RTL عادی استفاده کن.
+
+### #17 — KPI «روزهای پیاپی» با ترتیب نادرست RTL [FIXED]
+**تاریخ:** 2026-07-09
+**ناحیه:** `client/src/components/Insights/InsightsView.jsx`
+**شدت:** Low
+**علامت (Symptom):** در کارت KPI روزهای پیاپی، عبارت «۲ روز» به‌صورت جابه‌جا (عدد در انتها) دیده می‌شد.
+
+**علت ریشه‌ای (Root cause):** کامپوننت `Kpi` همیشه کلاس `.num` (LTR) روی مقدار می‌گذاشت؛ این برای مقدار ترکیبی فارسی+عدد باعث reorder می‌شد.
+
+**راه‌حل (Fix):** افزودن پراپ `numeric` به `Kpi` (پیش‌فرض `true`) و غیرفعال‌کردن آن برای KPI روزهای پیاپی (`numeric={false}`).
+
+**درس‌آموخته (Lesson):** برای componentهای reusable که هم مقدار عددی خالص و هم متن ترکیبی می‌پذیرند، رفتار جهت/فونت عدد باید configurable باشد، نه hardcoded.
+
+### #16 — به‌هم‌ریختگی ترتیب «۴ دقیقه» در UI بینش [FIXED]
+**تاریخ:** 2026-07-09
+**ناحیه:** `client/src/components/Insights/InsightsView.jsx`
+**شدت:** Low
+**علامت (Symptom):** در برخی کارت‌های Insights، عبارت زمانی فارسی مثل «۴ دقیقه» جابه‌جا/به‌هم‌ریخته نمایش داده می‌شد.
+
+**علت ریشه‌ای (Root cause):** خروجی فارسی `formatDurationFa` داخل `span` با کلاس `.num` رندر می‌شد. `.num` جهت LTR/ایزوله دارد و برای متن ترکیبی فارسی+عدد باعث reorder bidi می‌شود.
+
+**راه‌حل (Fix):** کلاس `.num` از spanهای مربوط به duration در بخش «توزیع» و «پرکارترین تسک‌ها» حذف شد.
+
+**درس‌آموخته (Lesson):** `.num` را فقط برای مقادیر عددی خالص (تاریخ/شماره/ساعت) استفاده کن؛ برای رشته‌های فارسی ترکیبی مثل «۴ دقیقه» از استایل RTL عادی استفاده شود.
+
+### #15 — نمایش دو فلش در فیلدهای Select [FIXED]
+**تاریخ:** 2026-07-09
+**ناحیه:** `client/src/styles/neu-components.css`, `client/src/components/ui/Input.jsx`
+**شدت:** Low
+**علامت (Symptom):** در فیلدهای وضعیت/اولویت به‌جای یک فلش، دو فلش رو‌به‌پایین دیده می‌شد.
+
+**علت ریشه‌ای (Root cause):** کامپوننت `Select` یک آیکون سفارشی (`chevronDown`) رندر می‌کرد، اما فلش پیش‌فرض native `select` هم به‌دلیل نبود `appearance: none` فعال می‌ماند.
+
+**راه‌حل (Fix):** روی `.field .neu-concave select` و `.neu-concave > select`، `appearance: none` به‌همراه `-webkit-appearance`، `-moz-appearance` و `background-image: none` اعمال شد.
+
+**درس‌آموخته (Lesson):** وقتی برای `select` آیکون سفارشی می‌گذاریم، باید هم‌زمان native indicator را غیرفعال کنیم؛ وگرنه در مرورگرهای مختلف فلش دوبل دیده می‌شود.
+
+### #14 — سایه باکس‌های نئومورفیک در ناحیه محتوا بریده می‌شد [FIXED]
+**تاریخ:** 2026-07-08
+**ناحیه:** `client/src/components/layout/AppShell.jsx`
+**شدت:** Low
+**علامت (Symptom):** سایهٔ بیرونی کارت‌های داخل صفحهٔ جزئیات / محتوا ناقص یا چسبیده به لبه دیده می‌شد.
+
+**علت ریشه‌ای (Root cause):** کانتینر اسکرول (`overflow-y-auto`) فقط `px-1` / `sm:px-2` و `pb-2` داشت؛ سایهٔ convex حدود `8px` offset + `16px` blur (~۲۴px) است و بیرون از padding کلipping می‌شد. پدینگ بالا هم نبود.
+
+**راه‌حل (Fix):** پدینگ محتوا به `p-5 sm:p-6` تا از هر چهار طرف جا برای glow سایه باشد.
+
+**درس‌آموخته (Lesson):** روی هر parent با `overflow: auto/hidden` که فرزند نئومورفیک دارد، padding باید ≥ blur سایه باشد (اینجا ≥ `--blur` / حدود `24px`)؛ در غیر این صورت box-shadow بریده می‌شود.
+
 ### #13 — بعد از پایان تمرکز، کار در تاریخچه دیده نمی‌شد [FIXED]
 **تاریخ:** 2026-07-08
 **ناحیه:** `client/src/components/Detail/DetailPanel.jsx`, `LogTimeline.jsx`

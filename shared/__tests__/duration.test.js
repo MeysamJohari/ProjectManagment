@@ -53,6 +53,24 @@ test('computeSessions: stray started closes previous defensively', () => {
   assert.equal(s[1].ms, 0.5 * HOUR);
 });
 
+test('computeSessions: newest-first file order still pairs correctly', () => {
+  // appendToLog used to prepend; disk order is stopped then started
+  const events = [ev('2026-06-20T10:30:00Z', 'stopped'), ev('2026-06-20T09:00:00Z', 'started')];
+  const s = computeSessions(events);
+  assert.equal(s.length, 1);
+  assert.equal(s[0].ms, 1.5 * HOUR);
+  assert.equal(s[0].open, false);
+});
+
+test('computeSessions: countOpen false ignores orphan started', () => {
+  const start = Date.parse('2026-06-20T09:00:00Z');
+  const now = start + HOUR;
+  const orphan = [ev('2026-06-20T09:00:00Z', 'started')];
+  assert.equal(computeSessions(orphan, now, { countOpen: false }).length, 0);
+  assert.equal(computeSessions(orphan, now, { countOpen: true }).length, 1);
+  assert.equal(totalFocusMs(orphan, now), HOUR);
+});
+
 test('computeSessions: ignores non-focus + bad timestamps', () => {
   const events = [
     { timestamp: 'nope', kind: 'focus', action: 'started' },

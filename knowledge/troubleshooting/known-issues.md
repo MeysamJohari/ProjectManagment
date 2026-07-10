@@ -28,6 +28,19 @@ Detailed bug reports, root causes, fixes, and lessons live in `../../KNOWN_ISSUE
 - Rename should update frontmatter title, not file/folder path.
 - Avoid `$` with multiline regex for Markdown block boundaries.
 - After any server mutation that updates `## Log`, clear client `logDraft` before relying on reloaded `item.body` — otherwise the timeline stays stale (see KNOWN_ISSUES #13).
+- Parents with `overflow: auto/hidden` that host neumorphic children need padding ≥ shadow blur — main content ~`--blur` / 24px (#14); nested card lists (BoardView columns, LogTimeline) ~4–12px (`p-3` / `py-3`) (#25).
+- For custom `<select>` icons, disable native select indicator with `appearance: none` (+ `-webkit-appearance`/`-moz-appearance`) to prevent duplicate arrows (see KNOWN_ISSUES #15, #24). When reverting other select styles, do not drop `appearance: none` if a custom chevron remains.
+- Avoid applying `.num` (LTR/isolated) to Persian duration strings like `۴ دقیقه`; keep those spans RTL to prevent bidi reordering (see KNOWN_ISSUES #16).
+- In reusable KPI/value components, make numeric typography optional (e.g., `numeric` prop) so mixed RTL strings like `۲ روز` can bypass `.num` (see KNOWN_ISSUES #17).
+- Frontmatter field helpers: do not echo input values with labeled captions; bare stored values only when useful (see KNOWN_ISSUES #19).
+- Do not put `.num` on Jalali `formatDateTime` / month-name dates — LTR isolate moves the day numeral (see KNOWN_ISSUES #18).
+- TaskCard created line uses frontmatter `created_at` only (not mtime/`updated_at`); format with `relativePastFa` and no `.num` (see KNOWN_ISSUES #22).
+- `writeItem` must not overwrite an existing `created_at` (see KNOWN_ISSUES #22).
+- `LogTimeline` displays newest-first (sort by timestamp desc); the «آخرین» badge is `i === 0`, not `length - 1`. Keep `ev.index` as the file-order index for edits (see KNOWN_ISSUES #20).
+- Insights bar charts: do not use row `items-end` with percentage-height fills — stretch the track and pin the fill with `absolute; bottom: 0` (see KNOWN_ISSUES #21).
+- `computeSessions` must sort focus events by timestamp; never assume `## Log` file order. Stats should only count open sessions when `is_current` is true; `skip_log` must still append `focus: stopped` to close duration (see KNOWN_ISSUES #21).
+- Multi-focus: up to 4 `is_current` tasks (`shared/focus.js`). Adding focus is additive; clear with `{ clear: true, path }` when more than one is focused. Do not assume a single global current.
+- Inside `.neu-concave`, keep child input/select/textarea `background: transparent` so the parent inset shadow stays visible. Do not paint opaque `var(--bg)` on those children (KNOWN_ISSUES #23 reverted — broke field wells). Dark-mode native `<select>` contrast remains open; fix without covering the concave face.
 
 # Agent Rule
 

@@ -21,7 +21,7 @@ import { LogTimeline } from './LogTimeline.jsx';
 export function DetailPanel({ path }) {
   const { item, loading, error, reload, save, remove } = useItem(path);
   const pushToast = useAppStore((s) => s.pushToast);
-  const current = useAppStore((s) => s.current);
+  const currents = useAppStore((s) => s.currents);
 
   const [fmDraft, setFmDraft] = useState(null);
   const [fmDirty, setFmDirty] = useState(false);
@@ -119,7 +119,7 @@ export function DetailPanel({ path }) {
     );
   }
 
-  const isCurrent = !!current && current.path === path;
+  const isCurrent = currents.some((c) => c.path === path);
 
   const handleFmChange = (next, dirty) => {
     setFmDraft(next);

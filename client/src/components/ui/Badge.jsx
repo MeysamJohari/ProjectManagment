@@ -3,9 +3,15 @@ import { Icon } from './Icon.jsx';
 
 export function DotBadge({ label, badgeClass, className = '' }) {
   return (
-    <span className={`badge ${badgeClass} ${className}`}>
+    <span
+      className={`badge ${badgeClass} ${className}`}
+      title={label}
+      aria-label={label}
+    >
       <Icon name="circle" size={8} />
-      {label}
+      <span className="badge-label" aria-hidden="true">
+        {label}
+      </span>
     </span>
   );
 }

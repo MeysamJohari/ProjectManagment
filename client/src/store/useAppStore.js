@@ -20,15 +20,16 @@ function persistCollapsed(v) {
 }
 
 /**
- * Global app state (UI navigation + the current-focus banner).
+ * Global app state (UI navigation + current-focus banner).
  * Tree/item data lives in the hooks (with their own local cache), but
  * navigation + the persistent "currently working on" banner belong here so
- * they survive view switches.
+ * they survive view switches. `currents` holds up to 4 focused tasks.
  */
 export const useAppStore = create((set, get) => ({
   view: 'today', // 'today' | 'projects'
   selectedPath: null, // currently open item in the detail panel
-  current: null, // { path, frontmatter } | null — the is_current task
+  currents: [], // up to 4 × { path, frontmatter, since } — is_current tasks
+  current: null, // currents[0] | null — backward-compat primary focus
   toasts: [], // [{ id, type, message }]
   treeVersion: 0,
   expandedTreePaths: ['_inbox'],
@@ -43,7 +44,15 @@ export const useAppStore = create((set, get) => ({
     }
     set(path ? { view: 'projects', selectedPath: path, sidebarOpen: false } : { selectedPath: null });
   },
-  setCurrent: (current) => set({ current }),
+  setCurrents: (currents) => {
+    const list = Array.isArray(currents) ? currents : [];
+    set({ currents: list, current: list[0] || null });
+  },
+  /** @deprecated Prefer setCurrents — kept for call sites that still pass a single current. */
+  setCurrent: (current) => {
+    if (!current) set({ currents: [], current: null });
+    else set({ currents: [current], current });
+  },
   pushToast: (type, message) => {
     const id = Math.random().toString(36).slice(2);
     set((s) => ({ toasts: [...s.toasts, { id, type, message }] }));

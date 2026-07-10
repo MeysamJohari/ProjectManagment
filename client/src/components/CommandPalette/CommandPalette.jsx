@@ -136,7 +136,7 @@ export function CommandPalette() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="جستجو… یا + عنوان تسک برای ساخت سریع"
-              className="min-w-0 flex-1 border-0 bg-transparent py-2 text-body-sm outline-none"
+              className="min-w-0 flex-1 border-0 bg-transparent py-2 text-body-sm text-[var(--text-dark)] outline-none"
             />
             <kbd className="num hidden shrink-0 rounded-lg px-2 py-0.5 text-caption text-[var(--text-faint)] sm:inline neu-flat">
               Esc

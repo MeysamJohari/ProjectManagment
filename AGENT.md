@@ -20,7 +20,7 @@
 
 ## ۰. وضعیت فعلی
 
-**آخرین به‌روزرسانی:** 2026-07-08 — تب «تسک‌ها» (کاتالوگ تسک به‌جای پروژه)؛ دکمه‌های ساخت در Today؛ رنگ فولدر درخت؛ UX skip-log / تاریخچه / Jalali / ریست آمار.
+**آخرین به‌روزرسانی:** 2026-07-10 — ProjectTree: badge وضعیت در ردیف باریک فقط نقطه رنگی (container query).
 
 | فاز | وضعیت | توضیح |
 |-----|-------|-------|
@@ -87,7 +87,7 @@ ProjectManagment/
 │       ├── tree.js             ✅ GET /api/tree
 │       ├── item.js             ✅ GET|POST|DELETE /api/item + POST /api/item/log + POST /api/move + POST /api/reorder
 │       ├── today.js            ✅ GET /api/today
-│       ├── current.js          ✅ GET|PUT /api/current (stop_note یا skip_log)
+│       ├── current.js          ✅ GET|PUT /api/current (multi-focus تا ۴؛ clear+path؛ skip_log)
 │       ├── stats.js            ✅ GET /api/stats + POST /api/stats/reset
 │       └── project.js          ✅ POST|DELETE /api/project
 │
@@ -106,7 +106,7 @@ ProjectManagment/
         │   └── neu-components.css ✅ neu-convex/concave/flat/btn + btn/badge/modal/tree/timeline
         ├── api/client.js       ✅ request + ApiError + api.{… resetStats, clearCurrent skip_log …}
         ├── lib/
-        │   ├── constants.js    ✅ STATUS/PRIORITY (label + badge soft-* class) + OPTIONS + STOP_NOTE_MIN + VIEWS
+        │   ├── constants.js    ✅ STATUS/PRIORITY/DUE_TONE_BADGE/TAG_BADGE_COLORS + OPTIONS + STOP_NOTE_MIN + VIEWS (focus cap → `@shared/focus.js`)
         │   ├── format.js       ✅ toFa / formatDateTime / parseLog / replaceLogLineAt / …
         │   ├── persianDatepicker.js ✅ lazy-load vendor Jalali picker
         │   ├── treeWalk.js     ✅ collectProjects / pickFocusTask / collectTasks / tags / search
@@ -130,9 +130,9 @@ ProjectManagment/
 
 ## ۳. قراردادهای حیاتی (هرگز نقض نشود)
 
-1. **`status` چندتایی است، `is_current` یکتا و سراسری.** فقط یک فایل در کل سیستم می‌تواند `is_current: true` داشته باشد.
+1. **`status` چندتایی است؛ `is_current` تا حداکثر ۴ تسک همزمان.** سقف سخت در `shared/focus.js` (`MAX_CURRENT_FOCUS = 4`). شروع تمرکز پنجم → **400** با پیام فارسی.
 2. **`is_current` فقط از طریق `PUT /api/current` تغییر می‌کند.** `POST /api/item` اگر `is_current` در بدنه بیاید → **400**.
-3. **سوییچ focus وقتی تسک دیگری current است، نیازمند `stop_note` (≥ ۱۰ کاراکتر) است** → بدون آن **400**. **پایان تمرکز** (`PUT /api/current` بدون `path`) نیازمند `stop_note` است **مگر** `skip_log: true` (فقط `is_current: false`، بدون append به Log).
+3. **افزودن تمرکز additive است** — `PUT /api/current` با `path` تسک را به مجموعهٔ تمرکز اضافه می‌کند و بقیه را متوقف نمی‌کند. **پایان تمرکز** با `{ clear: true, path }` (یا بدون `path` وقتی فقط یکی focused است)؛ نیازمند `stop_note` است **مگر** `skip_log: true` (جلسه با `focus: stopped | ""` بسته می‌شود). توقف یک تسک بقیه را قطع نمی‌کند.
 4. **بخش `## Log` append-only برای نوشتن رویداد جدید است**؛ ویرایش عنوان/توضیح یک خط موجود از UI (آیکون مداد) مجاز است. ریست آمار (`POST /api/stats/reset`) کل محتوای Log را پاک می‌کند (heading می‌ماند). رویدادها: `status:`، `focus:`، `note:`، `work:`.
 5. **حذف = permanent delete** با `fs.unlink` (تسک) یا `fs.rm` (پروژه). دیگر به `.trash/` منتقل نمی‌شود. پوشه `.trash/` legacy است و فقط purge خودکار دارد.
 6. **Seed فقط یک‌بار:** فایل `data/.seed-done` بعد از اولین seed ساخته می‌شود — حتی اگر inbox خالی شود، تسک‌های نمونه دوباره ساخته نمی‌شوند.
@@ -141,16 +141,18 @@ ProjectManagment/
 9. **پارس/ساخت Log فقط در `shared/log.js`** — server و client re-export/import می‌کنند. اگر فرمت را عوض کردی فقط shared را بزن و `npm test`.
 10. **ترتیب فولدرهای پروژه** در `data/.tree-order.json` ذخیره می‌شود. `_inbox` همیشه اول است و قابل جابجایی نیست.
 11. **DnD در سایدبار:** تسک → فولدر (انتقال)؛ فولدر پروژه → فولدر هم‌سطح (تغییر ترتیب). inbox draggable/reorderable نیست.
-12. **یادداشت زمینه (`last_note`)** از `AutoResizeTextarea` در `FrontmatterEditor` استفاده می‌کند.
+12. **یادداشت زمینه (`last_note`)** از `AutoResizeTextarea` در `FrontmatterEditor` استفاده می‌کند. **برچسب‌ها (`tags[]`)** با `TagChipInput` داخل همان ادیتور: Enter ثبت chip، × یا Backspace (روی ورودی خالی) حذف؛ ذخیره همچنان آرایهٔ YAML.
 13. **تاریخچه (`LogTimeline`)** تنها محل ثبت کار و رویدادهاست — بخش یادداشت ثابت تسک (`TaskNotes`) حذف شد. محتوای قدیمی قبل از `## Log` در فایل‌های `.md` روی دیسک **حفظ می‌شود** (فقط UI ویرایش ندارد). پارس بخش Log در `format.js` با `findLogSectionRange` — **از `$` با فلگ `m` در lookahead استفاده نکن** (باگ strip؛ جزئیات در `KNOWN_ISSUES.md` #7).
 14. **پایان تمرکز:** `EndFocusModal` → «ثبت و پایان تمرکز» (`stop_note` + `work`) یا «بستن بدون ثبت» (`skip_log: true`). «انصراف» تمرکز را نگه می‌دارد. بعد از clear، `DetailPanel` باید `logDraft` را null کند تا تاریخچه تازه دیده شود.
 15. **ویرایش تاریخچه:** آیکون مداد روی کارت `work`/`note`/`focus:stopped` → `EditLogEntryModal`؛ «ویرایش دستی» خام حذف شد.
 16. **`due_date` UI شمسی:** `JalaliDatePicker` (vendor تحت `public/vendor/persian-datepicker`)؛ ذخیره همچنان Gregorian `YYYY-MM-DD`.
-17. **تب تسک‌ها** (`view: 'projects'`، برچسب UI «تسک‌ها»): کاتالوگ همه تسک‌ها — grid/list؛ هر کارت: پروژهٔ root، عنوان، وضعیت/اولویت/مهلت، تاریخ ایجاد؛ کلیک = DetailPanel؛ «شروع کار» = focus روی همان تسک.
-18. **ریست آمار:** `POST /api/stats/reset` با `{ scope:'task'|'project', path }` — پاک کردن `## Log`؛ برای پروژه همه تسک‌های زیرپوشه.
-19. **تم UI:** پیش‌فرض light؛ toggle در `TopBar` (`.theme-toggle` با آیکون ماه/خورشید FA6). ترجیح در `localStorage` کلید `pm-theme`. توکن‌ها در `client/src/styles/neu-*.css`؛ `data-theme` روی `<html>` (نه class `.dark`). Tailwind v4 `@theme` + `@tailwindcss/vite`.
-20. **سایدبار:** دسکتاپ **۲۱٪** عرض viewport (`21vw`)؛ موبایل drawer **۸۰٪** (`80vw`) از `right-0` + همبرگر.
-21. **باز/بسته بودن پوشه‌های درخت** در `expandedTreePaths` (Zustand) — بعد از `bumpTree` نباید بسته شوند.
+17. **تب تسک‌ها** (`view: 'projects'`، برچسب UI «تسک‌ها»): کاتالوگ همه تسک‌ها — grid/list؛ هر کارت: پروژهٔ root، عنوان، وضعیت/اولویت/مهلت (رنگ معنایی از `STATUS`/`PRIORITY`/`DUE_TONE_BADGE`)، «ایجاد:» با `relativePastFa(created_at)` از frontmatter (نه mtime/`updated_at`)؛ برچسب‌ها به‌صورت chip رنگی (`TAG_BADGE_COLORS`) پایین کارت؛ کلیک = DetailPanel؛ «شروع کار» = focus روی همان تسک.
+18. **رنگ badge معنایی:** `active`=soft-blue، `done`=soft-green، `paused`=soft-orange، `backlog`=soft-slate؛ اولویت `today`/`high`=soft-red، `normal`=soft-orange، `low`=soft-slate؛ مهلت overdue=soft-red، today=soft-orange، soon=soft-blue، later=soft-slate. در `ProjectTree`، `.tree-status-badge` با `@container tree-row (max-width: 280px)` متن را مخفی می‌کند و فقط نقطه رنگی می‌ماند (`title`/`aria-label` = برچسب کامل)؛ کارت‌های تسک همچنان متن کامل دارند.
+19. **ریست آمار:** `POST /api/stats/reset` با `{ scope:'task'|'project', path }` — پاک کردن `## Log`؛ برای پروژه همه تسک‌های زیرپوشه.
+20. **تم UI:** پیش‌فرض light؛ toggle در `TopBar` (`.theme-toggle` با آیکون ماه/خورشید FA6). ترجیح در `localStorage` کلید `pm-theme`. توکن‌ها در `client/src/styles/neu-*.css`؛ `data-theme` روی `<html>` (نه class `.dark`). Tailwind v4 `@theme` + `@tailwindcss/vite`.
+21. **سایدبار:** دسکتاپ **۲۱٪** عرض viewport (`21vw`)؛ موبایل drawer **۸۰٪** (`80vw`) از `right-0` + همبرگر.
+22. **باز/بسته بودن پوشه‌های درخت** در `expandedTreePaths` (Zustand) — بعد از `bumpTree` نباید بسته شوند.
+23. **`created_at` پس از اولین نوشتن تغییر نمی‌کند.** `writeItem` مقدار موجود را حفظ می‌کند؛ `updated_at` جداگانه به‌روز می‌شود. UI تاریخ ایجاد را فقط از `created_at` می‌خواند.
 
 ---
 
@@ -199,13 +201,17 @@ curl -s -X POST localhost:4001/api/item -H "$H" -H "Content-Type: application/js
 curl -s -X POST localhost:4001/api/item -H "$H" -H "Content-Type: application/json" \
   -d '{"path":"_inbox/welcome-personal-pm.md","frontmatter":{"is_current":true}}'
 
-# سوییچ focus وقتی چیزی current نیست → فقط path کافی است
+# افزودن تمرکز (additive) → فقط path کافی است؛ بقیه را متوقف نمی‌کند
 curl -s -X PUT localhost:4001/api/current -H "$H" -H "Content-Type: application/json" \
   -d '{"path":"_inbox/welcome-personal-pm.md"}'
 
-# حالا که چیزی current است، سوییچ بدون stop_note → باید 400 بدهد
+# افزودن تمرکز دوم
 curl -s -X PUT localhost:4001/api/current -H "$H" -H "Content-Type: application/json" \
   -d '{"path":"_inbox/task-renew-car-insurance.md"}'
+
+# پایان یک تمرکز مشخص
+curl -s -X PUT localhost:4001/api/current -H "$H" -H "Content-Type: application/json" \
+  -d '{"clear":true,"path":"_inbox/welcome-personal-pm.md","skip_log":true}'
 ```
 
 ---
@@ -241,29 +247,33 @@ due_date: "YYYY-MM-DD"         # Phase 3
 - [ ] `POST /api/item` با تغییر status، خط درست به `## Log` اضافه می‌کند
 - [ ] `POST /api/item/log` با `title` ≥۳ کاراکتر، خط `work:` به `## Log` اضافه می‌کند
 - [ ] `POST /api/item/log` با legacy `text` ≥۳ کاراکتر، خط `note:` اضافه می‌کند
-- [ ] `PUT /api/current` بدون `path` + `stop_note` معتبر → فوکوس پاک + خطوط لاگ
-- [ ] `PUT /api/current` بدون `path` + `skip_log: true` → فوکوس پاک بدون لاگ
+- [ ] `PUT /api/current` با `{ clear:true, path }` + `stop_note` معتبر → فقط همان فوکوس پاک + خطوط لاگ
+- [ ] `PUT /api/current` با `{ clear:true, path }` + `skip_log: true` → فوکوس پاک؛ `focus: stopped` برای بستن مدت
 - [ ] `POST /api/item` با `is_current` در بدنه → 400
-- [ ] `PUT /api/current` بدون `stop_note` لازم → 400
-- [ ] `PUT /api/current` با `stop_note` معتبر → فوکوس سوییچ + هر دو خط لاگ
+- [ ] `PUT /api/current` با `path` وقتی ۴ تسک already current → 400 + پیام سقف
+- [ ] `PUT /api/current` با `path` وقتی ۱–۳ تسک current → additive (بدون stop دیگران)
 - [ ] `POST /api/stats/reset` scope=task|project → Log خالی + آمار صفر
 - [ ] `DELETE /api/item` فایل را برای همیشه حذف می‌کند (نه soft-delete)
 - [ ] بعد از هر تغییر، `git log -1` در `data/` یک commit جدید نشان می‌دهد
-- [ ] `GET /api/today` تسک current را جدا و تسک‌های active/today را لیست می‌کند
+- [ ] `GET /api/today` و `GET /api/current` آرایهٔ `currents` (+ `current` سازگار) برمی‌گردانند
 
 ### Phase 2
 - [ ] درخت کامل در سایدبار رندر می‌شود (شامل `_inbox`)
 - [ ] دکمه‌ی «+» یک تسک جدید می‌سازد
-- [ ] سوییچ focus بدون یادداشت (وقتی تسک دیگری current است) مسدود می‌شود
-- [ ] بنر «در حال کار روی» در همه‌ی صفحات به‌روز است
+- [ ] افزودن تمرکز پنجم با پیام فارسی مسدود می‌شود؛ توقف یکی بقیه را قطع نمی‌کند
+- [ ] بنر «در حال کار روی» تا ۴ تسک را لیست می‌کند
 - [ ] Log timeline بین رویدادهای status و focus تمایز دارد
 - [ ] نمای Today بارگذاری و کلیک‌پذیر است
 - [ ] ثبت کار دستی: عنوان + توضیح + لینک اختیاری در مودال «ثبت کار»
 - [ ] پایان تمرکز: ثبت کار در تاریخچه دیده می‌شود؛ «بستن بدون ثبت» بدون خط جدید
 - [ ] آیکون مداد در تاریخچه عنوان/توضیح را ویرایش می‌کند؛ «ویرایش دستی» نیست
 - [ ] مهلت انجام با تقویم شمسی؛ ذخیره YYYY-MM-DD میلادی
+- [ ] برچسب‌ها: Enter → chip رنگی؛ × یا Backspace (ورودی خالی) حذف؛ ذخیره `tags[]`؛ بدون caption راهنما
 - [ ] تب تسک‌ها: ویو کارت/لیست؛ هر کارت یک تسک؛ کلیک جزئیات؛ شروع کار → تمرکز
+- [ ] TaskCard: وضعیت/اولویت/مهلت با رنگ معنایی (نه همه soft-blue)؛ برچسب‌ها chip رنگی پایین کارت؛ «ایجاد:» نسبی (`امروز`/`دیروز`/`N روز پیش`) از `created_at`
+- [ ] تب تسک‌ها: فیلتر وضعیت (همه / فعال / متوقف / انجام‌شده / بک‌لاگ) + فیلتر برچسب اختیاری؛ خالی → EmptyState با پاک کردن فیلتر
 - [ ] بینش: حداقل ۳ پروژه/تسک وقتی داده هست؛ ریست با تأیید مودال
+- [ ] بینش: «زمان تمرکز روزانه» نوار + max سمت چپ + tooltip؛ «ساعات پربازده» برچسب ۰–۲۳ + tooltip ساعت/مدت
 - [ ] باکس «اکنون…» در امروز برای `last_note` بلند اسکرول داخلی دارد
 - [ ] یادداشت زمینه با رشد متن، textarea را بزرگ‌تر می‌کند (maxHeight)
 - [ ] فولدرهای پروژه با drag-and-drop قابل مرتب‌سازی هستند
@@ -279,8 +289,11 @@ due_date: "YYYY-MM-DD"         # Phase 3
 - [ ] سایه‌های dual-shadow در light و dark قابل مشاهده‌اند (کارت‌ها، دکمه‌ها، inputها)
 - [ ] آیکون‌های Font Awesome در TopBar، درخت، timeline رندر می‌شوند
 - [ ] ProjectTree: ردیف‌های درخت `min-height: 46px` با آیکون‌های بزرگ‌تر (`18px` نوع نود، `16px` اکشن/chevron) و پدینگ wrapper کمتر (`px-1.5 py-0.5`)
-- [ ] `.num` روی تاریخ‌ها و شمارنده‌های کاراکتر فونت mono دارد
+- [ ] ProjectTree: در سایدبار باریک / ردیف عمیق، badge وضعیت فقط نقطه رنگی است و عنوان تسک truncate می‌شود نه متن badge؛ hover روی نقطه برچسب کامل را نشان می‌دهد؛ کارت‌های «تسک‌ها» همچنان متن کامل دارند
+- [ ] `.num` فقط روی توکن عددی خالص (شمارنده/ساعت/لینک LTR)؛ نه روی `formatDateTime` یا عبارات ترکیبی فارسی
+- [ ] `LogTimeline`: newest بالا؛ بج «آخرین» روی کارت اول؛ ویرایش با `ev.index` فایل
 - [ ] تم dark: `[data-theme="dark"]` — بدون flash هنگام reload
+- [ ] تم dark: `Select` / `Input` / `Textarea` / `JalaliDatePicker` پس‌زمینه `var(--bg)` و متن خوانا؛ popup تاریخ هم تم‌دار
 
 ---
 
@@ -347,12 +360,13 @@ Phase 2 کامل است. موارد زیر برای فازهای بعدی:
 ### تصمیمات ثبت‌شده در session ۶ (۲۰۲۶-۰۷-۰۴): پاک‌سازی هدر جزئیات تسک
 
 - **هدر `DetailPanel` فقط عنوان تسک را نشان می‌دهد.** مسیر فایل (`path`) دیگر بالای عنوان نمایش داده نمی‌شود، چون برای کاربر نهایی نویز بود و فقط عنوان frontmatter/نام آیتم لازم است.
-- **در `LogTimeline`، تاریخچه اول است؛ سپس فقط «ثبت کار».** ویرایش هر رویداد با آیکون مداد روی کارت (نه ویرایش خام کل لاگ).
+- **در `LogTimeline`، تاریخچه اول است؛ سپس فقط «ثبت کار».** ویرایش هر رویداد با آیکون مداد روی کارت (نه ویرایش خام کل لاگ). نمایش **newest-first** (مرتب‌سازی بر اساس `timestamp` نزولی؛ نه فرض ترتیب فایل)؛ بج «آخرین» روی `i === 0`. ایندکس ویرایش = ترتیب فایل (`ev.index`)، نه ایندکس نمایش.
 
 ### تصمیمات ثبت‌شده در session ۷ (۲۰۲۶-۰۷-۰۵): چیدمان دوستونه جزئیات تسک
 
 - **`DetailPanel` دو ستونه (از `lg` به بالا):** ستون اصلی (اول در DOM = راست در RTL): عنوان، `FrontmatterEditor`، نوار ذخیره/حذف. ستون کناری (دوم = چپ در RTL): `LogTimeline` با `variant="side"`، عرض ثابت `360px`، `sticky top-5`، `max-h` viewport و اسکرول داخلی روی لیست رویدادها.
 - **`LogTimeline` prop `variant`:** مقدار پیش‌فرض `inline`؛ `side` برای ستون کناری — هدر و دکمه‌ها ثابت، فقط timeline اسکرول می‌شود.
+- **`LogTimeline` فاصله عمودی لیست:** wrapper دور `ol.timeline-spine` کلاس `py-3` دارد تا سایهٔ کارت اول/آخر زیر `overflow-y-auto` بریده نشود (بدون تغییر تراز خط spine).
 - **موبایل (`< lg`):** ستون‌ها زیر هم — اصلی بالا، تاریخچه پایین با `border-t`.
 
 ### تصمیمات ثبت‌شده در session ۸ (۲۰۲۶-۰۷-۰۷): پدینگ عمودی سایدبار
@@ -370,7 +384,7 @@ Phase 2 کامل است. موارد زیر برای فازهای بعدی:
 - `client/src/lib/treeWalk.js` — `collectProjects`, `pickFocusTask`, `collectTasks`, `collectAllTags`, `filterTreeByTag`, `searchTasks`.
 - `ProjectTree` — نوار chip فیلتر برچسب.
 - `CommandPalette.jsx` — `Ctrl+K`، جستجو، پرش نما، ساخت سریع با `+ عنوان` در inbox. state: `paletteOpen` در Zustand.
-- `BoardView.jsx` — Kanban چهار ستون (backlog/active/paused/done)، HTML5 DnD → `POST /api/item` تغییر status + خط لاگ.
+- `BoardView.jsx` — Kanban چهار ستون (backlog/active/paused/done)، HTML5 DnD → `POST /api/item` تغییر status + خط لاگ. لیست اسکرول داخل هر ستون `p-3` دارد تا سایهٔ `neu-convex` کارت‌ها زیر `overflow-y-auto` بریده نشود (همان الگوی LogTimeline / #14).
 
 **سایدبار جمع‌شونده (دسکتاپ):**
 - `sidebarCollapsed` + `toggleSidebarCollapsed` در Zustand؛ persist `localStorage pm-sidebar-collapsed`.
@@ -386,38 +400,54 @@ Phase 2 کامل است. موارد زیر برای فازهای بعدی:
 **فاز A (موتور زمان و سنجش):**
 - پوشه‌ی جدید `shared/` (ESM، مستقل از فریمورک) = منبع یگانه‌ی حقیقت:
   - `shared/log.js` — سازنده‌ها + پارسر لاگ (`parseLogLine`, `findLogSectionRange`, `parseLogFromBody`). `server/lib/log.js` فقط re-export می‌کند؛ `client/src/lib/format.js` با alias `@shared` import می‌کند. **دیگر پارسر را در دو جا ننویس** (قرارداد ۹ حالا ساختاری تضمین شده).
-  - `shared/duration.js` — موتور جلسه/مدت تمرکز: `computeSessions`, `totalFocusMs`, `attributeMsByDay`, `openSessionSince`, `formatClock`, `formatDurationMs`.
+  - `shared/duration.js` — موتور جلسه/مدت تمرکز: `computeSessions` (sort زمانی + `countOpen`)، `totalFocusMs`, `attributeMsByDay`, `openSessionSince`, `formatClock`, `formatDurationMs`.
+  - `shared/focus.js` — `MAX_CURRENT_FOCUS = 4` + پیام فارسی سقف تمرکز.
   - `shared/__tests__/` — تست با `node --test`. روت `package.json` اکنون `type: module` و اسکریپت `test`.
 - `server/lib/stats.js` + `GET /api/stats?days=|from=&to=` — آمار زمان بر روز/پروژه/برچسب/تسک + streak + context-switch + ساعت اوج + برآورد vs واقعی.
 - frontmatter افزایشی: `due_date`, `tags[]`, `estimate_minutes`, `completed_at` (خودکار هنگام done). `pickDisplayMeta` در `tree.js` این‌ها را حمل می‌کند.
 - Vite: alias `@shared` + `server.fs.allow: [repoRoot]`.
 
 **فاز B (مدیریت زمان):**
-- تاریخ‌ها **شمسی** با `Intl('fa-IR')`: `formatDateTime`، `formatJalali`، `formatJalaliShort`، `dueLabel`، `dueDaysDiff`، `formatDurationFa`.
-- `GET /api/today` → `{ current(+since), overdue, today, upcoming }`.
-- `GET /api/current` → فیلد `since` (شروع جلسه‌ی باز).
+- تاریخ‌ها **شمسی** با `Intl('fa-IR')`: `formatDateTime`، `formatJalali`، `formatJalaliShort`، `dueLabel`، `dueDaysDiff`، `relativePastFa`، `formatDurationFa`.
+  - `relativePastFa(iso)` → «امروز» / «دیروز» / «N روز پیش» (تا ۳۰ روز) یا تاریخ مطلق؛ برای `created_at` روی TaskCard. خروجی را داخل `.num` نگذار.
+- `GET /api/today` → `{ current, currents[], overdue, today, upcoming }` (هر current با `since`).
+- `GET /api/current` → `{ currents[], current }`؛ هر آیتم `since` (شروع جلسه‌ی باز همان تسک).
+- Zustand: `currents[]` (+ `current` = اولی برای سازگاری).
 - `FrontmatterEditor`: مهلت، برآورد زمان، برچسب‌ها.
 - تایمر زنده: `hooks/useNow.js` + `components/ui/LiveClock.jsx` در `CurrentBanner` و hero امروز.
 - پومودورو: `components/Today/PomodoroCard.jsx` (client-only، localStorage `pm-pomodoro`). ثابت‌ها در `constants.js` (`POMODORO`, `POMODORO_MODE`).
 - `TodayView` بازنویسی شد: hero + پومودورو + سه بخش عقب‌افتاده/امروز/۷روز.
 
 **فاز D1 (داشبورد بینش):**
-- `components/Insights/InsightsView.jsx` + `hooks/useStats.js`. نمودارهای نئومورفیک inline (track مقعر + fill گرادیانت، بدون کتابخانه‌ی chart طبق اسکیل).
+- `components/Insights/InsightsView.jsx` + `hooks/useStats.js`. نمودارهای نئومورفیک inline (track مقعر + fill گرادیانت، بدون کتابخانه‌ی chart طبق اسکیل). `DistributionBars` از `--gradient-orange` (زرد-نارنجی پالت) استفاده می‌کند؛ توکن در `neu-tokens.css`.
 - **KPI بالای صفحه (۶ کارت):** تسک انجام‌شده، ثبت کار، در جریان، روزهای پیاپی، کل تسک‌ها، بک‌لاگ — از `GET /api/stats` (`doneCount`, `workEntryCount`, `activeCount`, `streakDays`, `totalTaskCount`, `backlogCount`). streak = روزهای متوالی با فعالیت (کار/انجام/تمرکز).
 - nav جدید «بینش» در `Sidebar`؛ `App.jsx` بر اساس enum `view` رندر می‌کند (`today`/`insights`/`projects`؛ `board` رزرو فاز C).
 - آیکون‌های جدید در `Icon.jsx` (clock, chartLine, tags, fire, …).
 
 ### session ۱۲ (۲۰۲۶-۰۷-۰۸): به‌روزرسانی‌های کارکردی UX/API
 
-- **پایان تمرکز بدون لاگ:** `skip_log: true` در `PUT /api/current`؛ دکمه «بستن بدون ثبت» در `EndFocusModal`.
+- **پدینگ محتوای اصلی (`AppShell`):** اسکroller محتوا از `px-1 pb-2 sm:px-2` به `p-5 sm:p-6` تا سایهٔ بیرونی نئومورفیک (≈۲۴px) زیر `overflow-y-auto` بریده نشود؛ کلاس `scrollbar-none` اسکرول‌بار را مخفی می‌کند (اسکرول با چرخ/لمس باقی می‌ماند).
+- **فلش تکراری در `Select`:** فلش پیش‌فرض مرورگر با `appearance: none` (به‌همراه vendor prefixes) روی `.field .neu-concave select` حذف شد تا فقط آیکون سفارشی `chevronDown` نمایش داده شود.
+- **یادداشت زمینه (`FrontmatterEditor`):** متن راهنمای زیر فیلد (`hint`) حذف شد تا UI تمیزتر و کم‌ازدحام‌تر باشد.
+- **برچسب‌ها (`FrontmatterEditor`):** به‌جای Input متنی با ویرگول، `TagChipInput` با chipهای `badge soft-*`؛ caption راهنما («با ویرگول جدا کنید…») حذف شد؛ قرارداد ذخیره `tags: string[]` بدون تغییر.
+- **declutter مهلت/برآورد (`FrontmatterEditor`):** زیر «مهلت انجام» فقط تاریخ میلادی خام (`YYYY-MM-DD`) می‌ماند — بدون پیشوند «میلادی ذخیره‌شده» و بدون خط شمسی؛ زیر «برآورد زمان» هیچ caption تکراری (`X دقیقه`) نیست.
+- **فاصله بالایی بلوک ناوبری سایدبار:** در `SidebarPanel` مقدار `pt` کانتینر آیتم‌ها از `pt-1` به `pt-2` تغییر کرد (در حالت باز و جمع) تا لیست کمی پایین‌تر بنشیند.
+- **RTL مدت‌زمان در Insights:** کلاس `.num` از نمایش‌های `formatDurationFa` در «توزیع» و «پرکارترین تسک‌ها» حذف شد تا ترتیب «۴ دقیقه» در متن فارسی به‌هم نریزد.
+- **KPI روزهای پیاپی در Insights:** کامپوننت `Kpi` پراپ `numeric` گرفت (پیش‌فرض `true`) و برای `روزهای پیاپی` مقدار `numeric={false}` تنظیم شد تا عبارت «۲ روز» با ترتیب درست RTL نمایش داده شود.
+- **Bidi تاریخ شمسی در تاریخچه (2026-07-10):** `.num` از `formatDateTime` در `EventCard` / `LogEventModal` حذف شد تا روز در ابتدای RTL بماند (#18).
+- **بج «آخرین» (2026-07-10):** timeline با sort نزولی timestamp به‌صورت newest-first؛ `isLatest={i === 0}` (#20، بعداً به‌جای `reverse` خام).
+- **زمان تمرکز روزانه خالی (#21, 2026-07-10):** `DailyBars`/`HourHistogram` با stretch + fill مطلق؛ `computeSessions` sort زمانی؛ آمار فقط open session برای `is_current`؛ `appendToLog` در انتهای `## Log`؛ `skip_log` هم `focus: stopped | ""` می‌نویسد. UX روزانه: برچسب max مدت در سمت چپ؛ hover = تاریخ + مدت + تا ۵ تسک/پروژه (`perDay[].contributors`). UX ساعات پربازده: برچسب هر ساعت ۰–۲۳ زیر ستون (`dir=ltr` برای محور زمان)؛ hover مشترک `ChartTooltip` با ساعت + مدت.
+- **Multi-focus (2026-07-10):** تا ۴ تسک همزمان `is_current`؛ `PUT` با `path` additive؛ سقف → 400 فارسی؛ clear با `{ clear:true, path }`؛ بنر/Today لیست چندتایی؛ هر تسک جلسهٔ خودش را در Log نگه می‌دارد.
 - **تاریخچه:** حذف «ویرایش دستی»؛ آیکون مداد + `EditLogEntryModal`؛ helpers در `shared/log.js` (`replaceLogLineAt`, `clearLogSectionContent`)؛ رفع stale UI با `setLogDraft(null)` بعد از clear focus.
 - **Jalali due_date:** vendor در `client/public/vendor/persian-datepicker/` + `JalaliDatePicker.jsx`.
 - **Today hero note:** `max-h-32 overflow-y-auto` روی `last_note`.
-- **Tasks catalog:** `ProjectsView.jsx` — همه تسک‌ها، grid/list + شروع کار روی همان تسک.
+- **Tasks catalog:** `ProjectsView.jsx` — همه تسک‌ها، grid/list + شروع کار روی همان تسک؛ فیلتر وضعیت (chipهای `STATUS_OPTIONS` + «همه») و Select برچسب در هدر؛ فیلتر کلاینت‌ساید روی `status` / `tags`. TaskCard خط «ایجاد:» از `meta.created_at` (frontmatter) با `relativePastFa`؛ tooltip تاریخ مطلق شمسی.
 - **Insights reset:** `POST /api/stats/reset` + `clearItemLog`؛ نمایش حداقل ۳ ردیف وقتی داده هست؛ دکمه ریست روی پروژه/تسک.
 - **رنگ فولدر درخت پروژه:** بر اساس `depth` — root=`--accent-orange`، parent (depth1)=`--accent-purple`، child عمیق‌تر=`--accent-green` (کلاس‌های `tree-folder-icon--*`).
 - **هدر Today:** دکمه‌های «پروژه» / «تسک» روبه‌روی عنوان «امروز» (ساخت ریشه / inbox مثل سایدبار).
 - **تب تسک‌ها** (view id=`projects`): کاتالوگ همه تسک‌ها (نه پروژه) — کارت/لیست با root پروژه، عنوان، وضعیت، اولویت، مهلت، تاریخ ایجاد، یادداشت، شروع کار؛ کلیک → DetailPanel.
+- **رنگ معنایی badge (2026-07-10):** `STATUS`/`PRIORITY`/`DUE_TONE_BADGE` در `constants.js`؛ variant جدید `soft-slate`؛ chipهای برچسب روی `TaskCard` پایین کارت با `TAG_BADGE_COLORS` (مشترک با `FrontmatterEditor`).
+- **فرم / Select (#23 REVERTED, #24 FIXED, 2026-07-10):** تلاش opaque `var(--bg)` روی input/select ظاهر `neu-concave` را خراب کرد؛ به `background: transparent` برگشت. revert اشتباهاً `appearance: none` را هم برداشت → فلش دوبل (#24)؛ دوباره فقط `appearance: none` (+ vendor) بدون opaque bg بازگردانده شد. کنتراست dark select هنوز باز است — روی فرزند داخل concave پس‌زمینهٔ opaque نگذار.
 
 **تأیید:** `npm test` (۱۹ تست پاس).
 
@@ -431,5 +461,5 @@ Phase 2 کامل است. موارد زیر برای فازهای بعدی:
 - **`.btn-dashed.btn-sm`:** پدینگ از `14px 14px` به `10px 12px`؛ آیکون‌های دکمه‌های ریشه `14→18`.
 - **`TreeNode` indent:** از `depth × 32 + 16` به `depth × 24 + 12`.
 - **`ProjectTree` wrapper:** از `px-2 py-1` به `px-1.5 py-0.5`؛ هدر دکمه‌ها `mb-2 px-1` → `mb-1.5 px-0.5`.
-- **`.tree-status-badge`:** badge وضعیت در ردیف درخت — پدینگ/فونت کوچک‌تر از badge سراسری برای هماهنگی با ردیف فشرده‌تر.
+- **`.tree-status-badge`:** badge وضعیت در ردیف درخت — پدینگ/فونت کوچک‌تر از badge سراسری برای هماهنگی با ردیف فشرده‌تر؛ با container query روی `.tree-row` در عرض ≤۲۸۰px فقط نقطه رنگی (متن در `.badge-label` مخفی؛ tooltip از `title`).
 - **`.side-nav-item`:** بدون تغییر (خارج از محدودهٔ درخواست کاربر).

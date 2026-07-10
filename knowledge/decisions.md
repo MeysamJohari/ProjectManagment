@@ -102,7 +102,7 @@ timestamp: 2026-07-04T00:00:00+04:00
 
 ## 2026-07-07 — Insights Dashboard (Roadmap Phase D1)
 
-**Decision:** New `insights` view (`InsightsView` + `useStats`) with neumorphic bar charts (inline concave-track + gradient fill, no chart lib per skill). **KPI row (2026-07-07 refresh):** tasks done in range, work log entries, active tasks, streak days, total tasks, backlog — not focus-time averages. Streak counts days with any activity (work entry, completion, or focus). Range selector 7/30/90. Nav item in `Sidebar`; `App.jsx` routes by `view` enum.
+**Decision:** New `insights` view (`InsightsView` + `useStats`) with neumorphic bar charts (inline concave-track + gradient fill, no chart lib per skill). **KPI row (2026-07-07 refresh):** tasks done in range, work log entries, active tasks, streak days, total tasks, backlog — not focus-time averages. Streak counts days with any activity (work entry, completion, or focus). Range selector 7/30/90. Nav item in `Sidebar`; `App.jsx` routes by `view` enum. **2026-07-10:** daily/hour bars use stretch + absolute fills; `computeSessions` sorts by timestamp and only counts open sessions for `is_current` tasks.
 
 **Status:** active
 
@@ -111,9 +111,61 @@ timestamp: 2026-07-04T00:00:00+04:00
 **Context:** Users needed to abandon focus without logging, see/edit work entries in history, pick due dates in Jalali, browse projects as a catalog, and hard-reset mistaken focus time.
 
 **Decision:**
-- `skip_log` on clear-focus; pencil edit for log lines (no raw editor); vendor Jalali datepicker for `due_date` (Gregorian storage); Projects catalog with grid/list + start-work; `POST /api/stats/reset` clears `## Log` on disk.
+- `skip_log` on clear-focus (still writes `focus: stopped | ""` so duration closes; no work entry / no stop_note required); pencil edit for log lines (no raw editor); vendor Jalali datepicker for `due_date` (Gregorian storage); Projects catalog with grid/list + start-work; `POST /api/stats/reset` clears `## Log` on disk.
 
 **Consequences:** Agents must clear client logDraft after server focus mutations; reset is destructive and irreversible.
+
+**Status:** active
+
+## 2026-07-10 — FrontmatterEditor helper declutter
+
+**Context:** Due-date and estimate fields showed redundant captions (Shamsi line, labeled Gregorian, minutes echo), making DetailPanel look busy.
+
+**Decision:** Under due date, show only the bare stored Gregorian `YYYY-MM-DD` (no «میلادی ذخیره‌شده» prefix, no Shamsi caption). Under estimate minutes, show no helper caption. Keep the inputs themselves.
+
+**Status:** active
+
+## 2026-07-10 — Tags as chip input
+
+**Context:** Tags were a plain comma-separated text field with a help caption; users wanted discrete colored chips.
+
+**Decision:** Replace the tags `Input` with `TagChipInput` (Enter commits, × / Backspace-on-empty removes). Reuse `badge soft-*` colors. Drop the comma-help caption. Persist unchanged as frontmatter `tags: string[]`.
+
+**Status:** active
+
+## 2026-07-10 — TaskCard created date relative
+
+**Context:** TaskCard showed absolute Jalali `created_at`; users wanted relative labels and confirmation the value was not mtime/`updated_at`.
+
+**Decision:** Display `ایجاد: {relativePastFa(created_at)}` from frontmatter only; absolute Jalali in tooltip. `writeItem` treats `created_at` as immutable after first set. Do not wrap relative labels in `.num`.
+
+**Status:** active
+
+## 2026-07-10 — Semantic TaskCard badge colors + tags on card
+
+**Context:** Status/priority/due badges were hard to scan at a glance; catalog cards showed tags as plain truncated text.
+
+**Decision:** Centralize semantic maps in `constants.js` (`STATUS`, `PRIORITY`, `DUE_TONE_BADGE`, `TAG_BADGE_COLORS`). Add `soft-slate` for neutral/muted. TaskCard renders all tags as wrapping colored chips at the bottom of the card (above «شروع کار»), sharing `TAG_BADGE_COLORS` with `FrontmatterEditor`.
+
+**Status:** active
+
+## 2026-07-10 — Tasks catalog status/tag filter
+
+**Context:** Users wanted to narrow the Tasks catalog (e.g. active only, done only) from the header bar.
+
+**Decision:** Client-side filter in `ProjectsView` / `TasksCatalog` header: neu chips for `همه` + `STATUS_OPTIONS` (`active`/`paused`/`done`/`backlog`); optional compact `Select` for tags when any exist. Missing status treated as `backlog`. Empty filter → EmptyState with clear action.
+
+**Status:** active
+
+## 2026-07-10 — Multi-focus (up to 4 concurrent)
+
+**Context:** User sometimes waits on one task while advancing others and needs several simultaneous focuses, not forced single-task switching.
+
+**Decision:** Allow up to **4** tasks with `is_current: true` (`shared/focus.js`). `PUT /api/current` with `path` **adds** focus without stopping others. A 5th returns 400 with Persian limit message. Clear with `{ clear: true, path }` so stopping one leaves the rest. API returns `currents[]` (+ legacy `current` = first). Client store/banner/Today list up to 4; each task keeps its own `## Log` focus sessions for stats.
+
+**Alternatives:** Keep forced switch + stop_note; soft “offer to stop one” on 5th. Rejected — user preferred a clear hard cap and additive multi-focus.
+
+**Consequences:** PauseNoteModal switch flow is no longer the default start-work path. Agents must pass `path` when clearing under multi-focus. Open-session stats already keyed by per-task `is_current` remain correct.
 
 **Status:** active
 

@@ -66,9 +66,16 @@ export async function writeItem(relPath, frontmatter = {}, body = undefined) {
     ...frontmatter,
     updated_at: NOW(),
   };
-  // For brand-new files give them a created_at.
-  if (!existingData.created_at && !merged.created_at) {
+  // created_at is immutable once set — never clobber from a partial patch / Date round-trip.
+  if (existingData.created_at) {
+    merged.created_at =
+      existingData.created_at instanceof Date
+        ? existingData.created_at.toISOString()
+        : existingData.created_at;
+  } else if (!merged.created_at) {
     merged.created_at = NOW();
+  } else if (merged.created_at instanceof Date) {
+    merged.created_at = merged.created_at.toISOString();
   }
 
   const finalBody =
@@ -107,9 +114,14 @@ export async function appendToLog(relPath, lines) {
   const stamp = NOW();
   const newLines = lineArr.map((l) => `- ${stamp} | ${l}`).join('\n');
 
-  if (/^##\s+Log\b/m.test(content)) {
-    // Insert right after the `## Log` heading line.
-    content = content.replace(/(^##\s+Log\b[^\n]*\n)/m, `$1${newLines}\n`);
+  const range = findLogSectionRange(content);
+  if (range) {
+    // Append at end of ## Log (oldest→newest). Prepending broke session pairing
+    // and disagreed with LogTimeline's "file is chronological" contract.
+    const before = content.slice(0, range.end);
+    const after = content.slice(range.end);
+    const sep = before.endsWith('\n') ? '' : '\n';
+    content = `${before}${sep}${newLines}\n${after}`;
   } else {
     // No Log section yet — create one at the end (separated from body).
     const sep = content.trimEnd().length ? '\n\n' : '';

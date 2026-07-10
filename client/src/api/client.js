@@ -71,10 +71,15 @@ export const api = {
   resetStats: ({ scope, path }) =>
     request('/stats/reset', { method: 'POST', body: { scope, path } }),
   getCurrent: () => request('/current'),
+  /** Add a task to the focus set (additive; does not stop others). */
   setCurrent: ({ path, stop_note, work, status }) =>
     request('/current', { method: 'PUT', body: { path, stop_note, work, status } }),
-  clearCurrent: ({ stop_note, work, status, skip_log } = {}) =>
-    request('/current', { method: 'PUT', body: { stop_note, work, status, skip_log } }),
+  /** End focus on one task. `path` required when multiple are focused. */
+  clearCurrent: ({ path, stop_note, work, status, skip_log } = {}) =>
+    request('/current', {
+      method: 'PUT',
+      body: { path, clear: true, stop_note, work, status, skip_log },
+    }),
   createProject: ({ title, parentPath }) =>
     request('/project', { method: 'POST', body: { title, parentPath } }),
   deleteProject: (path) => request('/project', { method: 'DELETE', query: { path } }),

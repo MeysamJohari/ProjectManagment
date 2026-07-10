@@ -52,8 +52,11 @@ function attributeMsByHour(session, hist, rangeStart, rangeEnd) {
   }
 }
 
-/** Attribute a clamped session's ms across local days into `perDay`. */
-function accumulateDays(session, perDay, rangeStart, rangeEnd) {
+/**
+ * Attribute a clamped session's ms across local days into `perDay`.
+ * `perDay` values are `{ focusMs, byTask: Map<path, ms> }` for hover breakdowns.
+ */
+function accumulateDays(session, perDay, rangeStart, rangeEnd, taskPath) {
   let cursor = Math.max(session.start, rangeStart);
   const end = Math.min(session.end, rangeEnd);
   while (cursor < end) {
@@ -61,7 +64,16 @@ function accumulateDays(session, perDay, rangeStart, rangeEnd) {
     const nextMidnight = new Date(cursor);
     nextMidnight.setHours(24, 0, 0, 0);
     const segEnd = Math.min(end, nextMidnight.getTime());
-    perDay.set(key, (perDay.get(key) || 0) + (segEnd - cursor));
+    const segMs = segEnd - cursor;
+    let entry = perDay.get(key);
+    if (!entry) {
+      entry = { focusMs: 0, byTask: new Map() };
+      perDay.set(key, entry);
+    }
+    entry.focusMs += segMs;
+    if (taskPath) {
+      entry.byTask.set(taskPath, (entry.byTask.get(taskPath) || 0) + segMs);
+    }
     cursor = segEnd;
   }
 }
@@ -148,7 +160,9 @@ export async function computeStats({ days = 30, from, to, now = Date.now() } = {
       }
     }
 
-    const sessions = computeSessions(events, now);
+    // Only count an open (unstopped) session when this task is still current;
+    // orphan `focus: started` after skip_log / status-only clears must not run forever.
+    const sessions = computeSessions(events, now, { countOpen: fm.is_current === true });
 
     let taskMsInRange = 0;
     let taskMsAllTime = 0;
@@ -163,7 +177,7 @@ export async function computeStats({ days = 30, from, to, now = Date.now() } = {
       totalMs += clampedMs;
       sessionCount += 1;
 
-      accumulateDays(s, perDay, rangeStart, rangeEnd);
+      accumulateDays(s, perDay, rangeStart, rangeEnd, path);
       attributeMsByHour(s, hourHist, rangeStart, rangeEnd);
       globalSessions.push({ start: overlapStart, path });
     }
@@ -188,14 +202,35 @@ export async function computeStats({ days = 30, from, to, now = Date.now() } = {
   // ── Per-day series filled for every day in the range ─────────────────────
   const daySeries = [];
   const firstDay = startOfDay(rangeStart);
+  const CONTRIBUTOR_CAP = 5;
   for (let t = firstDay; t <= rangeEnd; t += DAY_MS) {
     const key = dayKey(t);
-    daySeries.push({ date: key, focusMs: perDay.get(key) || 0 });
+    const entry = perDay.get(key);
+    const contributors = entry
+      ? [...entry.byTask.entries()]
+          .map(([taskPath, ms]) => {
+            const project = projectOf(taskPath);
+            return {
+              path: taskPath,
+              title: titleOf.get(taskPath) || taskPath,
+              project,
+              projectTitle: projectTitles.get(project) || project,
+              focusMs: ms,
+            };
+          })
+          .sort((a, b) => b.focusMs - a.focusMs)
+          .slice(0, CONTRIBUTOR_CAP)
+      : [];
+    daySeries.push({
+      date: key,
+      focusMs: entry?.focusMs || 0,
+      contributors,
+    });
   }
 
   // ── Current streak: consecutive days with activity (work, done, or focus) ─
-  for (const [key, ms] of perDay) {
-    if (ms > 0) activityDays.add(key);
+  for (const [key, entry] of perDay) {
+    if (entry.focusMs > 0) activityDays.add(key);
   }
   let streakDays = 0;
   {

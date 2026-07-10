@@ -3,7 +3,7 @@ import { useTree } from '../../hooks/useTree.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { api } from '../../api/client.js';
 import { collectTasks } from '../../lib/treeWalk.js';
-import { STATUS } from '../../lib/constants.js';
+import { STATUS, TAG_BADGE_COLORS } from '../../lib/constants.js';
 import { Card } from '../ui/Card.jsx';
 import { PriorityBadge } from '../ui/Badge.jsx';
 import { Skeleton, EmptyState } from '../ui/Feedback.jsx';
@@ -106,7 +106,7 @@ export function BoardView() {
               <span className={`badge ${col.badge}`}>{col.label}</span>
               <span className="num text-caption text-[var(--text-faint)]">{col.tasks.length}</span>
             </div>
-            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
               {col.tasks.length === 0 ? (
                 <p className="py-8 text-center text-caption text-[var(--text-faint)]">خالی</p>
               ) : (
@@ -149,8 +149,8 @@ function BoardCard({ task, onOpen, onDragStart }) {
         <p className="mt-1 truncate text-caption text-[var(--text-faint)] num">{task.path}</p>
         {task.tags?.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1">
-            {task.tags.slice(0, 3).map((tag) => (
-              <span key={tag} className="badge soft-purple text-[10px]">
+            {task.tags.slice(0, 3).map((tag, i) => (
+              <span key={tag} className={`badge ${TAG_BADGE_COLORS[i % TAG_BADGE_COLORS.length]} text-[10px]`}>
                 {tag}
               </span>
             ))}

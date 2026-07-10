@@ -97,7 +97,9 @@ function StatsContent({ stats, onResetDone }) {
       bumpTree();
       try {
         const cur = await api.getCurrent();
-        useAppStore.getState().setCurrent(cur.current);
+        useAppStore.getState().setCurrents(
+          Array.isArray(cur.currents) ? cur.currents : cur.current ? [cur.current] : []
+        );
       } catch {
         /* ignore */
       }
@@ -116,7 +118,7 @@ function StatsContent({ stats, onResetDone }) {
         <Kpi icon="checkCircle" tone="green" label="تسک انجام‌شده" value={toFa(t.doneCount)} />
         <Kpi icon="penLine" tone="blue" label="ثبت کار" value={toFa(t.workEntryCount)} />
         <Kpi icon="play" tone="orange" label="در جریان" value={toFa(t.activeCount)} />
-        <Kpi icon="fire" tone="red" label="روزهای پیاپی" value={`${toFa(t.streakDays)} روز`} />
+        <Kpi icon="fire" tone="red" label="روزهای پیاپی" value={`${toFa(t.streakDays)} روز`} numeric={false} />
         <Kpi icon="listCheck" tone="blue" label="کل تسک‌ها" value={toFa(t.totalTaskCount)} />
         <Kpi icon="inbox" tone="orange" label="بک‌لاگ" value={toFa(t.backlogCount)} />
       </div>
@@ -181,7 +183,8 @@ function StatsContent({ stats, onResetDone }) {
               <CardBody>
                 <SectionTitle icon="listCheck" title="پرکارترین تسک‌ها" />
                 <div className="space-y-2">
-                  {taskItems.map((task) => (
+                  {taskItems.length ? (
+                    taskItems.map((task) => (
                     <div
                       key={task.path}
                       className="neu-flat flex w-full items-center gap-2 rounded-xl px-3 py-2"
@@ -193,7 +196,7 @@ function StatsContent({ stats, onResetDone }) {
                       >
                         {task.title}
                       </button>
-                      <span className="num shrink-0 text-body-sm text-[var(--accent-blue)]">
+                <span className="shrink-0 text-body-sm text-[var(--accent-blue)]">
                         {formatDurationFa(task.focusMs)}
                       </span>
                       <button
@@ -208,7 +211,12 @@ function StatsContent({ stats, onResetDone }) {
                         <Icon name="redo" size={14} />
                       </button>
                     </div>
-                  ))}
+                    ))
+                  ) : (
+                    <p className="py-6 text-center text-body-sm text-[var(--text-faint)]">
+                      زمان تمرکزی برای تسک‌ها ثبت نشده.
+                    </p>
+                  )}
                 </div>
               </CardBody>
             </Card>
@@ -250,13 +258,13 @@ function StatsContent({ stats, onResetDone }) {
   );
 }
 
-function Kpi({ icon, tone, label, value }) {
+function Kpi({ icon, tone, label, value, numeric = true }) {
   return (
     <div className="neu-convex stat-card">
       <div className={`neu-flat stat-icon ${tone}`}>
         <Icon name={icon} size={16} />
       </div>
-      <div className="num text-title-lg text-[var(--accent-navy)]">{value}</div>
+      <div className={`${numeric ? 'num' : ''} text-title-lg text-[var(--accent-navy)]`}>{value}</div>
       <div className="text-caption text-[var(--text-muted)]">{label}</div>
     </div>
   );
@@ -271,28 +279,90 @@ function SectionTitle({ icon, title }) {
   );
 }
 
+/** Shared hover panel for Insights bar charts (RTL text, appears above the column). */
+function ChartTooltip({ children }) {
+  return (
+    <div
+      className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden w-max max-w-[240px] -translate-x-1/2 group-hover:block"
+      role="tooltip"
+    >
+      <div className="neu-convex rounded-xl px-3 py-2 text-right" dir="rtl">
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function DailyBars({ perDay }) {
   const max = Math.max(1, ...perDay.map((d) => d.focusMs));
   const data = perDay.length > 31 ? perDay.slice(-31) : perDay;
+  const hasAny = data.some((d) => d.focusMs > 0);
+  if (!hasAny) {
+    return (
+      <p className="py-6 text-center text-body-sm text-[var(--text-faint)]">
+        در این بازه زمان تمرکزی ثبت نشده.
+      </p>
+    );
+  }
   return (
-    <div className="flex items-end gap-1" style={{ height: 180 }}>
-      {data.map((d) => {
-        const pct = (d.focusMs / max) * 100;
-        return (
-          <div key={d.date} className="group flex min-w-0 flex-1 flex-col items-center gap-1">
-            <div className="neu-concave flex w-full flex-1 items-end overflow-hidden rounded-md" style={{ minHeight: 8 }}>
-              <div
-                className="w-full rounded-md transition-all"
-                style={{
-                  height: `${Math.max(pct, d.focusMs > 0 ? 4 : 0)}%`,
-                  background: 'var(--gradient-blue)',
-                }}
-                title={`${formatJalaliShort(d.date)} — ${formatDurationFa(d.focusMs)}`}
-              />
+    <div className="flex items-stretch gap-2 overflow-visible pt-14">
+      {/* In RTL flex, first child sits on the right; max label is second → visual left */}
+      <div className="flex h-[180px] min-w-0 flex-1 items-stretch gap-1 overflow-visible">
+        {data.map((d) => {
+          const pct = d.focusMs > 0 ? Math.max((d.focusMs / max) * 100, 4) : 0;
+          const contributors = d.contributors || [];
+          return (
+            <div
+              key={d.date}
+              className="group relative flex min-w-0 flex-1 flex-col overflow-visible"
+            >
+              <div className="neu-concave relative min-h-0 w-full flex-1 overflow-hidden rounded-md">
+                <div
+                  className="absolute inset-x-0 bottom-0 rounded-md transition-all"
+                  style={{
+                    height: `${pct}%`,
+                    background: 'var(--gradient-blue)',
+                  }}
+                />
+              </div>
+              {d.focusMs > 0 && (
+                <ChartTooltip>
+                  <p className="text-caption text-[var(--accent-navy)]">{formatJalaliShort(d.date)}</p>
+                  <p className="mt-0.5 text-body-sm text-[var(--accent-blue)]">
+                    {formatDurationFa(d.focusMs)}
+                  </p>
+                  {contributors.length > 0 && (
+                    <ul className="mt-1.5 space-y-1 border-t border-[var(--table-border)] pt-1.5">
+                      {contributors.map((c) => (
+                        <li key={c.path} className="text-caption text-[var(--text-muted)]">
+                          <span className="text-[var(--accent-navy)]">{c.title}</span>
+                          <span className="text-[var(--text-faint)]">
+                            {' '}
+                            ·{' '}
+                            {c.project === '_inbox'
+                              ? 'صندوق ورودی'
+                              : c.projectTitle || c.project}
+                          </span>
+                          <span className="text-[var(--text-faint)]"> — {formatDurationFa(c.focusMs)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </ChartTooltip>
+              )}
             </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
+      <div
+        className="flex w-[4.5rem] shrink-0 flex-col justify-between py-0.5 text-left"
+        aria-hidden="true"
+      >
+        <span className="text-caption leading-tight text-[var(--text-muted)]">
+          {formatDurationFa(max)}
+        </span>
+        <span className="text-caption text-[var(--text-faint)]">{toFa(0)}</span>
+      </div>
     </div>
   );
 }
@@ -313,7 +383,7 @@ function DistributionBars({ items, keyName, total, onReset }) {
             <div className="mb-1 flex items-center justify-between gap-2 text-body-sm">
               <span className="min-w-0 truncate text-[var(--accent-navy)]">{label}</span>
               <div className="flex shrink-0 items-center gap-1">
-                <span className="num text-end text-[var(--text-muted)]">
+                <span className="text-end text-[var(--text-muted)]">
                   <span className="text-[var(--accent-navy)]">{formatDurationFa(item.focusMs)}</span>
                   <span className="text-[var(--text-faint)]"> ({toFa(share)}٪ از کل)</span>
                 </span>
@@ -333,7 +403,7 @@ function DistributionBars({ items, keyName, total, onReset }) {
             <div className="neu-concave h-3 w-full overflow-hidden rounded-full">
               <div
                 className="h-full rounded-full transition-all"
-                style={{ width: `${pct}%`, background: 'var(--gradient-blue)' }}
+                style={{ width: `${pct}%`, background: 'var(--gradient-orange)' }}
               />
             </div>
           </div>
@@ -345,20 +415,45 @@ function DistributionBars({ items, keyName, total, onReset }) {
 
 function HourHistogram({ hist }) {
   const max = Math.max(1, ...hist);
+  const hasAny = hist.some((ms) => ms > 0);
+  if (!hasAny) {
+    return (
+      <p className="py-6 text-center text-body-sm text-[var(--text-faint)]">
+        در این بازه تمرکز ساعتی ثبت نشده.
+      </p>
+    );
+  }
   return (
-    <div className="flex items-end gap-0.5" style={{ height: 90 }}>
-      {hist.map((ms, h) => (
-        <div key={h} className="flex flex-1 flex-col items-center">
-          <div className="flex w-full flex-1 items-end">
-            <div
-              className="w-full rounded-sm"
-              style={{ height: `${(ms / max) * 100}%`, background: 'var(--accent-blue)' }}
-              title={`${toFa(h)}:۰۰ — ${formatDurationFa(ms)}`}
-            />
-          </div>
-          {h % 6 === 0 && <span className="num mt-1 text-[10px] text-[var(--text-faint)]">{toFa(h)}</span>}
-        </div>
-      ))}
+    <div className="overflow-visible pt-12" dir="ltr">
+      <div className="flex h-[100px] items-stretch gap-px">
+        {hist.map((ms, h) => {
+          const pct = ms > 0 ? Math.max((ms / max) * 100, 3) : 0;
+          return (
+            <div key={h} className="group relative flex min-w-0 flex-1 flex-col overflow-visible">
+              <div className="relative min-h-0 w-full flex-1">
+                <div
+                  className="absolute inset-x-0 bottom-0 rounded-sm transition-all"
+                  style={{
+                    height: `${pct}%`,
+                    background: 'var(--accent-blue)',
+                  }}
+                />
+              </div>
+              {ms > 0 && (
+                <ChartTooltip>
+                  <p className="text-caption text-[var(--accent-navy)]">ساعت {toFa(h)}</p>
+                  <p className="mt-0.5 text-body-sm text-[var(--accent-blue)]">
+                    {formatDurationFa(ms)}
+                  </p>
+                </ChartTooltip>
+              )}
+              <span className="num mt-1 block text-center text-[9px] leading-none text-[var(--text-faint)]">
+                {toFa(h)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -18,7 +18,7 @@ export function LogEventModal({ event, open, onClose }) {
       footer={<Button onClick={onClose}>بستن</Button>}
     >
       <div className="space-y-3">
-        <p className="text-caption text-[var(--text-faint)] num">{formatDateTime(event.timestamp)}</p>
+        <p className="text-caption text-[var(--text-faint)]">{formatDateTime(event.timestamp)}</p>
         {body}
         {event.rawLine && (
           <div className="neu-concave p-3">

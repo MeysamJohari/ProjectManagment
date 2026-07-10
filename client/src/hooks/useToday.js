@@ -23,8 +23,15 @@ export function useToday() {
     refresh();
   }, [refresh]);
 
+  const currents = Array.isArray(data?.currents)
+    ? data.currents
+    : data?.current
+      ? [data.current]
+      : [];
+
   return {
-    current: data?.current ?? null,
+    current: currents[0] || null,
+    currents,
     overdue: data?.overdue ?? [],
     today: data?.today ?? [],
     upcoming: data?.upcoming ?? [],

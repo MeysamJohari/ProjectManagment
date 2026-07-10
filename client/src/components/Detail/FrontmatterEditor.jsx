@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Field, Input, Select, AutoResizeTextarea } from '../ui/Input.jsx';
 import { JalaliDatePicker } from '../ui/JalaliDatePicker.jsx';
-import { STATUS_OPTIONS, PRIORITY_OPTIONS } from '../../lib/constants.js';
-import { formatJalali, toFa } from '../../lib/format.js';
+import { STATUS_OPTIONS, PRIORITY_OPTIONS, TAG_BADGE_COLORS } from '../../lib/constants.js';
 
 /**
  * Editable frontmatter fields: title, status, priority, due_date,
@@ -53,25 +52,14 @@ export function FrontmatterEditor({ frontmatter, onChange }) {
         </Select>
       </Field>
 
-      <Field
-        label="مهلت انجام"
-        hint={draft.due_date ? `میلادی ذخیره‌شده: ${draft.due_date}` : 'بدون مهلت'}
-      >
+      <Field label="مهلت انجام" hint={draft.due_date || undefined}>
         <JalaliDatePicker
           value={draft.due_date || ''}
           onChange={(due_date) => update({ due_date })}
         />
-        {draft.due_date ? (
-          <span className="mt-1 block text-caption text-[var(--text-faint)] num">
-            شمسی: {formatJalali(draft.due_date)}
-          </span>
-        ) : null}
       </Field>
 
-      <Field
-        label="برآورد زمان (دقیقه)"
-        hint={draft.estimate_minutes ? `${toFa(draft.estimate_minutes)} دقیقه` : 'اختیاری'}
-      >
+      <Field label="برآورد زمان (دقیقه)">
         <Input
           type="number"
           min="0"
@@ -82,19 +70,15 @@ export function FrontmatterEditor({ frontmatter, onChange }) {
         />
       </Field>
 
-      <Field
-        label="برچسب‌ها"
-        className="md:col-span-2"
-        hint="با ویرگول جدا کنید — مثلاً: مطالعه، شخصی، فوری"
-      >
-        <Input
-          value={draft.tagsText}
-          onChange={(e) => update({ tagsText: e.target.value })}
+      <Field label="برچسب‌ها" className="md:col-span-2">
+        <TagChipInput
+          tags={draft.tags}
+          onChange={(tags) => update({ tags })}
           placeholder="برچسب‌ها…"
         />
       </Field>
 
-      <Field label="یادداشت زمینه" className="md:col-span-2" hint="زمینه‌ی کوتاه برای جلسه‌ی بعدی کار">
+      <Field label="یادداشت زمینه" className="md:col-span-2">
         <AutoResizeTextarea
           value={draft.last_note || ''}
           onChange={(e) => update({ last_note: e.target.value })}
@@ -106,22 +90,79 @@ export function FrontmatterEditor({ frontmatter, onChange }) {
   );
 }
 
-function parseTags(text) {
-  return String(text || '')
-    .split(/[،,]/)
-    .map((t) => t.trim())
-    .filter(Boolean);
+/** Chip input: Enter commits a tag; Backspace on empty input removes the last; × removes a chip. */
+function TagChipInput({ tags, onChange, placeholder }) {
+  const [text, setText] = useState('');
+  const inputRef = useRef(null);
+
+  const commit = () => {
+    const next = text.trim();
+    if (!next) return;
+    if (!tags.includes(next)) {
+      onChange([...tags, next]);
+    }
+    setText('');
+  };
+
+  const removeAt = (index) => {
+    onChange(tags.filter((_, i) => i !== index));
+  };
+
+  const onKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      commit();
+      return;
+    }
+    if (e.key === 'Backspace' && !text && tags.length > 0) {
+      e.preventDefault();
+      onChange(tags.slice(0, -1));
+    }
+  };
+
+  return (
+    <div
+      className="neu-concave tag-chip-input flex flex-wrap items-center gap-1.5"
+      onClick={() => inputRef.current?.focus()}
+      role="group"
+      aria-label="برچسب‌ها"
+    >
+      {tags.map((tag, i) => (
+        <span key={`${tag}-${i}`} className={`badge ${TAG_BADGE_COLORS[i % TAG_BADGE_COLORS.length]}`}>
+          {tag}
+          <button
+            type="button"
+            className="tag-chip-remove"
+            aria-label={`حذف ${tag}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              removeAt(i);
+            }}
+          >
+            ×
+          </button>
+        </span>
+      ))}
+      <input
+        ref={inputRef}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={onKeyDown}
+        placeholder={tags.length === 0 ? placeholder : ''}
+      />
+    </div>
+  );
 }
 
 function normalize(fm = {}) {
-  const tags = Array.isArray(fm.tags) ? fm.tags : [];
+  const tags = Array.isArray(fm.tags) ? fm.tags.filter(Boolean) : [];
   return {
     title: fm.title || '',
     status: fm.status || 'backlog',
     priority: fm.priority || 'normal',
     due_date: fm.due_date || '',
     estimate_minutes: fm.estimate_minutes ?? '',
-    tagsText: tags.join('، '),
+    tags,
     last_note: fm.last_note || '',
   };
 }
@@ -138,9 +179,14 @@ function toPayload(draft) {
     priority: draft.priority,
     due_date: draft.due_date || '',
     estimate_minutes: Number.isFinite(estimate) ? estimate : '',
-    tags: parseTags(draft.tagsText),
+    tags: Array.isArray(draft.tags) ? draft.tags.filter(Boolean) : [],
     last_note: draft.last_note || '',
   };
+}
+
+function tagsEqual(a = [], b = []) {
+  if (a.length !== b.length) return false;
+  return a.every((t, i) => t === b[i]);
 }
 
 function isDirty(draft, original = {}) {
@@ -151,7 +197,7 @@ function isDirty(draft, original = {}) {
     draft.priority !== o.priority ||
     (draft.due_date || '') !== (o.due_date || '') ||
     String(draft.estimate_minutes ?? '') !== String(o.estimate_minutes ?? '') ||
-    draft.tagsText.trim() !== o.tagsText.trim() ||
+    !tagsEqual(draft.tags, o.tags) ||
     (draft.last_note || '') !== (o.last_note || '')
   );
 }

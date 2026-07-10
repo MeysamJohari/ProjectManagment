@@ -203,6 +203,11 @@
   .field .neu-concave select,
   .neu-concave > select {
     cursor: pointer;
+    /* Custom .select-wrap chevron only — hide native arrow (#15 / #24) */
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-image: none;
   }
 
   .select-wrap {
@@ -348,6 +353,44 @@
     color: var(--badge-purple-text);
     background: var(--badge-purple-bg);
   }
+  .badge.soft-slate {
+    color: var(--badge-slate-text);
+    background: var(--badge-slate-bg);
+  }
+
+  /* Tag chip input (FrontmatterEditor) — chips + inline text field inside neu-concave */
+  .tag-chip-input {
+    min-height: 44px;
+    padding: 8px 10px;
+    cursor: text;
+  }
+
+  .field .neu-concave.tag-chip-input input,
+  .neu-concave.tag-chip-input > input {
+    width: auto;
+    flex: 1 1 6rem;
+    min-width: 6rem;
+    padding: 4px 6px;
+  }
+
+  .tag-chip-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-inline-start: 2px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    opacity: 0.7;
+    font-size: 0.95em;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .tag-chip-remove:hover {
+    opacity: 1;
+  }
 
   .stat-card {
     padding: 20px;
@@ -402,10 +445,37 @@
   .focus-banner {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 10px;
     padding: 10px 14px;
     border-radius: var(--radius-md);
     font-size: 0.83rem;
+  }
+
+  .focus-banner-list {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .focus-banner-item {
+    display: inline-flex;
+    max-width: 100%;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .focus-banner-item + .focus-banner-item::before {
+    content: '·';
+    color: var(--text-faint);
+    margin-inline-end: 2px;
   }
 
   .tree-row {
@@ -418,6 +488,8 @@
     font-size: 0.85rem;
     color: var(--text-muted);
     transition: color 0.15s ease, box-shadow 0.15s ease;
+    container-type: inline-size;
+    container-name: tree-row;
   }
 
   .tree-row:hover {
@@ -472,10 +544,23 @@
   .tree-row .tree-status-badge {
     padding: 3px 9px;
     font-size: 0.74rem;
+    flex-shrink: 0;
   }
 
   .tree-row .tree-status-badge i {
     font-size: 0.55rem;
+  }
+
+  /* Narrow tree rows: status badge → colored dot only; title keeps priority */
+  @container tree-row (max-width: 280px) {
+    .tree-status-badge .badge-label {
+      display: none;
+    }
+
+    .tree-status-badge {
+      padding: 4px;
+      gap: 0;
+    }
   }
 
   .timeline-spine {

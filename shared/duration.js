@@ -5,24 +5,30 @@
 import { parseLogFromBody } from './log.js';
 
 /**
- * Build the list of focus sessions from a chronological list of parsed events.
+ * Build the list of focus sessions from parsed log events.
  * A session is a `focus: started` paired with the next `focus: stopped`.
- * - A trailing `started` with no `stopped` is an OPEN session (end = now).
+ * - Events are sorted by timestamp ascending first (disk order may be newest-first
+ *   when lines were prepended under `## Log`).
+ * - A trailing `started` with no `stopped` is an OPEN session (end = now) when
+ *   `countOpen` is true; otherwise the orphan start is ignored (abandoned focus).
  * - A stray `started` while one is already open closes the previous defensively.
  *
- * @param {Array} events   parsed log events (chronological, as stored on disk)
+ * @param {Array} events   parsed log events (any order)
  * @param {number} now     epoch ms used to close an open session
+ * @param {{ countOpen?: boolean }} [opts]
  * @returns {Array<{start:number,end:number,ms:number,open:boolean,note?:string}>}
  */
-export function computeSessions(events, now = Date.now()) {
+export function computeSessions(events, now = Date.now(), { countOpen = true } = {}) {
   const sessions = [];
   let openStart = null;
 
-  for (const ev of events || []) {
-    if (!ev || ev.kind !== 'focus') continue;
-    const t = Date.parse(ev.timestamp);
-    if (Number.isNaN(t)) continue;
+  const focusEvents = (events || [])
+    .filter((ev) => ev && ev.kind === 'focus')
+    .map((ev) => ({ ev, t: Date.parse(ev.timestamp) }))
+    .filter(({ t }) => !Number.isNaN(t))
+    .sort((a, b) => a.t - b.t || 0);
 
+  for (const { ev, t } of focusEvents) {
     if (ev.action === 'started') {
       if (openStart !== null) {
         sessions.push({ start: openStart, end: t, ms: Math.max(0, t - openStart), open: false });
@@ -42,7 +48,7 @@ export function computeSessions(events, now = Date.now()) {
     }
   }
 
-  if (openStart !== null) {
+  if (openStart !== null && countOpen) {
     sessions.push({ start: openStart, end: now, ms: Math.max(0, now - openStart), open: true });
   }
   return sessions;

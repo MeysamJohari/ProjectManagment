@@ -91,6 +91,21 @@ export function dueLabel(dueDate, now = new Date()) {
   return { text: formatJalaliShort(dueDate), tone: 'normal', diff };
 }
 
+/**
+ * Relative Persian label for a past timestamp (created_at, etc.).
+ * «امروز» / «دیروز» / «۳ روز پیش»; older than 30 days → absolute Jalali.
+ * Do not wrap the result in `.num` (mixed Persian + digits — see KNOWN_ISSUES #18).
+ */
+export function relativePastFa(iso, now = new Date()) {
+  const diff = dueDaysDiff(iso, now);
+  if (diff === null) return '';
+  if (diff >= 0) return 'امروز';
+  const daysAgo = Math.abs(diff);
+  if (daysAgo === 1) return 'دیروز';
+  if (daysAgo <= 30) return `${toFa(daysAgo)} روز پیش`;
+  return formatJalali(iso);
+}
+
 function faCount(n, singular, plural) {
   if (n === 1) return `یک ${singular}`;
   return `${toFa(n)} ${plural}`;

@@ -134,7 +134,11 @@ function pickDisplayMeta(fm) {
     'completed_at',
     'created_at',
   ]) {
-    if (k in fm) out[k] = fm[k];
+    if (k in fm) {
+      const v = fm[k];
+      // gray-matter may parse unquoted ISO as Date — always expose strings to the client.
+      out[k] = v instanceof Date ? v.toISOString() : v;
+    }
   }
   return out;
 }

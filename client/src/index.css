@@ -56,6 +56,16 @@
   background: var(--text-faint);
 }
 
+/* Scrollable but no visible scrollbar (main content pane) */
+.scrollbar-none {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* legacy Edge */
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Electron */
+}
+
 .focus-ring:focus-visible {
   outline: none;
   box-shadow:

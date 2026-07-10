@@ -34,6 +34,8 @@
   --badge-red-text: #d99a9a;
   --badge-purple-bg: #342f3d;
   --badge-purple-text: #b3a6cf;
+  --badge-slate-bg: #323846;
+  --badge-slate-text: #aeb6c9;
 }
 
 [data-theme='light'] .theme-icon-light,

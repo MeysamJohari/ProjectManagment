@@ -243,7 +243,7 @@ export function TreeNode({
         </button>
 
         {node.type === 'task' && node.meta?.status && (
-          <StatusBadge status={node.meta.status} className="tree-status-badge shrink-0" />
+          <StatusBadge status={node.meta.status} className="tree-status-badge" />
         )}
 
         <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">

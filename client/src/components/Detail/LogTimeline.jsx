@@ -75,7 +75,11 @@ export function LogTimeline({ body, logRawText, onLogChange, onAddWork, variant 
     onLogChange?.(next);
   };
 
-  const ordered = [...events];
+  // Sort by timestamp desc for display (disk may be newest-first or oldest-first).
+  // Keep ev.index as the file-order index for edits.
+  const ordered = [...events].sort(
+    (a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp) || b.index - a.index
+  );
 
   return (
     <div className={isSide ? 'flex min-h-0 flex-1 flex-col' : undefined}>
@@ -99,7 +103,7 @@ export function LogTimeline({ body, logRawText, onLogChange, onAddWork, variant 
             />
           </div>
         ) : (
-          <div className="pr-1">
+          <div className="py-3 pr-1">
             <ol className="timeline-spine">
               {ordered.map((ev, i) => (
                 <li key={`${ev.timestamp}-${i}`} className="relative mb-4 last:mb-0">
@@ -120,7 +124,7 @@ export function LogTimeline({ body, logRawText, onLogChange, onAddWork, variant 
                       onClick={() => setSelected(ev)}
                       className="w-full pe-10 text-right focus-ring rounded-[inherit]"
                     >
-                      <EventCard ev={ev} isLatest={i === ordered.length - 1} />
+                      <EventCard ev={ev} isLatest={i === 0} />
                     </button>
                     {canEditEvent(ev) && (
                       <button
@@ -180,7 +184,7 @@ function EventCard({ ev, isLatest }) {
           <Icon name="arrowLeft" size={12} />
           <span className="font-medium text-[var(--text-dark)]">{to}</span>
         </div>
-        <p className="mt-1.5 text-caption text-[var(--text-faint)] num">{formatDateTime(ev.timestamp)}</p>
+        <p className="mt-1.5 text-caption text-[var(--text-faint)]">{formatDateTime(ev.timestamp)}</p>
       </>
     );
   }
@@ -201,7 +205,7 @@ function EventCard({ ev, isLatest }) {
             «{ev.note}»
           </p>
         )}
-        <p className="mt-1.5 text-caption text-[var(--text-faint)] num">{formatDateTime(ev.timestamp)}</p>
+        <p className="mt-1.5 text-caption text-[var(--text-faint)]">{formatDateTime(ev.timestamp)}</p>
       </>
     );
   }
@@ -223,7 +227,7 @@ function EventCard({ ev, isLatest }) {
             {ev.link}
           </p>
         )}
-        <p className="mt-1.5 text-caption text-[var(--text-faint)] num">{formatDateTime(ev.timestamp)}</p>
+        <p className="mt-1.5 text-caption text-[var(--text-faint)]">{formatDateTime(ev.timestamp)}</p>
       </>
     );
   }
@@ -231,7 +235,7 @@ function EventCard({ ev, isLatest }) {
   return (
     <>
       <p className="text-body-sm text-[var(--text-dark)]">{ev.text || 'رویداد'}</p>
-      <p className="mt-1 text-caption text-[var(--text-faint)] num">{formatDateTime(ev.timestamp)}</p>
+      <p className="mt-1 text-caption text-[var(--text-faint)]">{formatDateTime(ev.timestamp)}</p>
     </>
   );
 }

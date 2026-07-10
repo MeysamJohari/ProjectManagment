@@ -78,7 +78,7 @@ export function AppShell({ selectedPath, children }) {
 
           <TopBar onOpenSearch={openPalette} />
 
-          <div className="mx-auto w-full max-w-content flex-1 overflow-y-auto px-1 pb-2 sm:px-2">
+          <div className="mx-auto w-full max-w-content flex-1 overflow-y-auto p-5 sm:p-6 scrollbar-none">
 
             <div className="mb-4">
 

@@ -1,10 +1,10 @@
-// Persian labels + neumorphic badge class maps.
+// Persian labels + neumorphic badge class maps (semantic soft-* colors).
 
 export const STATUS = {
-  active: { label: 'فعال', badge: 'soft-green' },
+  active: { label: 'فعال', badge: 'soft-blue' },
   paused: { label: 'متوقف', badge: 'soft-orange' },
-  done: { label: 'انجام‌شده', badge: 'soft-blue' },
-  backlog: { label: 'بک‌لاگ', badge: 'soft-purple' },
+  done: { label: 'انجام‌شده', badge: 'soft-green' },
+  backlog: { label: 'بک‌لاگ', badge: 'soft-slate' },
 };
 
 export const STATUS_OPTIONS = [
@@ -16,9 +16,9 @@ export const STATUS_OPTIONS = [
 
 export const PRIORITY = {
   today: { label: 'امروز', badge: 'soft-red' },
-  high: { label: 'بالا', badge: 'soft-orange' },
-  normal: { label: 'عادی', badge: 'soft-blue' },
-  low: { label: 'پایین', badge: 'soft-purple' },
+  high: { label: 'بالا', badge: 'soft-red' },
+  normal: { label: 'عادی', badge: 'soft-orange' },
+  low: { label: 'پایین', badge: 'soft-slate' },
 };
 
 export const PRIORITY_OPTIONS = [
@@ -27,6 +27,17 @@ export const PRIORITY_OPTIONS = [
   { value: 'normal', label: 'عادی' },
   { value: 'low', label: 'پایین' },
 ];
+
+/** dueLabel().tone → badge soft-* (overdue / today / soon / later). */
+export const DUE_TONE_BADGE = {
+  overdue: 'soft-red',
+  today: 'soft-orange',
+  soon: 'soft-blue',
+  normal: 'soft-slate',
+};
+
+/** Rotating colors for tag chips (FrontmatterEditor + TaskCard). */
+export const TAG_BADGE_COLORS = ['soft-purple', 'soft-blue', 'soft-green', 'soft-orange'];
 
 export const RECURRENCE_OPTIONS = [
   { value: '', label: 'بدون تکرار' },

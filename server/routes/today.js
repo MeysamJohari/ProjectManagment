@@ -22,20 +22,20 @@ todayRouter.get('/today', async (_req, res) => {
   try {
     const { tree } = await buildTree();
 
-    const currentNode = walkTasks(tree, (meta) => meta.is_current === true)[0] || null;
-    let current = null;
-    if (currentNode) {
-      const item = await readItem(currentNode.path);
-      current = {
-        path: currentNode.path,
-        frontmatter: currentNode.meta,
+    const currentNodes = walkTasks(tree, (meta) => meta.is_current === true);
+    const currentPaths = new Set(currentNodes.map((n) => n.path));
+    const currents = [];
+    for (const node of currentNodes) {
+      const item = await readItem(node.path);
+      currents.push({
+        path: node.path,
+        frontmatter: node.meta,
         since: openSessionSince(item?.body || ''),
-      };
+      });
     }
+    const current = currents[0] || null;
 
-    const all = walkTasks(tree, () => true).filter(
-      (n) => !currentNode || n.path !== currentNode.path
-    );
+    const all = walkTasks(tree, () => true).filter((n) => !currentPaths.has(n.path));
 
     const overdue = [];
     const today = [];
@@ -60,7 +60,7 @@ todayRouter.get('/today', async (_req, res) => {
     overdue.sort(byDue);
     upcoming.sort(byDue);
 
-    res.json({ current, overdue, today, upcoming });
+    res.json({ current, currents, overdue, today, upcoming });
   } catch (err) {
     console.error('[today]', err);
     res.status(500).json({ error: 'Failed to build today', message: err.message });
