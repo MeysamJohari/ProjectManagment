@@ -37,10 +37,13 @@ Detailed bug reports, root causes, fixes, and lessons live in `../../KNOWN_ISSUE
 - TaskCard created line uses frontmatter `created_at` only (not mtime/`updated_at`); format with `relativePastFa` and no `.num` (see KNOWN_ISSUES #22).
 - `writeItem` must not overwrite an existing `created_at` (see KNOWN_ISSUES #22).
 - `LogTimeline` displays newest-first (sort by timestamp desc); the «آخرین» badge is `i === 0`, not `length - 1`. Keep `ev.index` as the file-order index for edits (see KNOWN_ISSUES #20).
+- In `work:` log lines, **both** quoted title and description groups must be non-greedy (`.*?`); a greedy title steals `" | "desc` when a link is present (see KNOWN_ISSUES #11, #26).
+- Status from/to rows: prefer page RTL with `arrowLeft` so the arrow points at destination (`ev.to`); timeline dots use `statusBadge(ev.to)`. Do not mix `dir="ltr"` with `arrowLeft` (see KNOWN_ISSUES #27).
+- Timeline cards: never render full URLs in the narrow card — icon only; full link in the detail modal. Use `min-w-0` + `overflow: hidden` + `break-words` on card text (see KNOWN_ISSUES #26).
 - Insights bar charts: do not use row `items-end` with percentage-height fills — stretch the track and pin the fill with `absolute; bottom: 0` (see KNOWN_ISSUES #21).
 - `computeSessions` must sort focus events by timestamp; never assume `## Log` file order. Stats should only count open sessions when `is_current` is true; `skip_log` must still append `focus: stopped` to close duration (see KNOWN_ISSUES #21).
 - Multi-focus: up to 4 `is_current` tasks (`shared/focus.js`). Adding focus is additive; clear with `{ clear: true, path }` when more than one is focused. Do not assume a single global current.
-- Inside `.neu-concave`, keep child input/select/textarea `background: transparent` so the parent inset shadow stays visible. Do not paint opaque `var(--bg)` on those children (KNOWN_ISSUES #23 reverted — broke field wells). Dark-mode native `<select>` contrast remains open; fix without covering the concave face.
+- Inside `.neu-concave`, keep child input/select/textarea `background: transparent` so the parent inset shadow stays visible. Do not paint opaque `var(--bg)` on those children (KNOWN_ISSUES #23). For dark native `<select>` popup, use `color-scheme` + `option` colors instead (#28).
 
 # Agent Rule
 

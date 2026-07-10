@@ -149,6 +149,14 @@ timestamp: 2026-07-04T00:00:00+04:00
 
 **Status:** active
 
+## 2026-07-10 — Status color consistency everywhere
+
+**Context:** Timeline status dots were always orange; log modal from/to chips were hardcoded slate/blue — mismatched `StatusBadge` / task card colors.
+
+**Decision:** Single source `STATUS[status].badge` via `statusBadge()`. Status-change timeline dots and destination chips use `ev.to`. Dot CSS `.timeline-dot.soft-*` fills with `--badge-*-text` (same as badge icon). Documented in `knowledge/ui/design-system.md` and `AGENT.md` contract 18.
+
+**Status:** active
+
 ## 2026-07-10 — Tasks catalog status/tag filter
 
 **Context:** Users wanted to narrow the Tasks catalog (e.g. active only, done only) from the header bar.

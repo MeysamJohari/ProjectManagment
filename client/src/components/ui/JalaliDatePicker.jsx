@@ -10,7 +10,7 @@ import { Icon } from '../ui/Icon.jsx';
  * Jalali UI for a Gregorian YYYY-MM-DD value (stored as frontmatter due_date).
  * Uses vendor assets under /vendor/persian-datepicker.
  */
-export function JalaliDatePicker({ value = '', onChange, placeholder = 'انتخاب تاریخ شمسی' }) {
+export function JalaliDatePicker({ value = '', onChange, placeholder = 'انتخاب تاریخ' }) {
   const inputRef = useRef(null);
   const pickerRef = useRef(null);
   const onChangeRef = useRef(onChange);

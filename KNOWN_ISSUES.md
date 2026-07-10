@@ -35,6 +35,45 @@
 
 ## ۱. موارد رفع‌شده (Fixed)
 
+### #28 — پس‌زمینه سفید لیست native Select در dark mode [FIXED]
+**تاریخ:** 2026-07-10
+**ناحیه:** `client/src/styles/neu-components.css`
+**شدت:** Medium
+
+**علامت (Symptom):** در تم dark، خود فیلد وضعیت/اولویت درست بود ولی وقتی dropdown باز می‌شد لیست گزینه‌ها پس‌زمینه سفید داشت.
+
+**علت ریشه‌ای (Root cause):** `<select>` داخل `.neu-concave` با `background: transparent` است (#23). پاپ‌آپ native گزینه‌ها جدا از face کنترل است و بدون `color-scheme` / استایل `option` اغلب با تم روشن سیستم کشیده می‌شود.
+
+**راه‌حل (Fix):** در dark، `color-scheme: dark` روی select + `option { background: var(--bg); color: var(--text-dark) }`. روی خود `<select>` پس‌زمینهٔ opaque نگذاشتیم تا چاه neu-concave نشکند (#23/#24).
+
+**درس‌آموخته (Lesson):** برای native select در dark: پاپ‌آپ را با `color-scheme` + `option` درست کن؛ هرگز `background` opaque روی select داخل `.neu-concave` نگذار.
+
+### #27 — تغییر وضعیت در تاریخچه برعکس دیده می‌شد (RTL) [FIXED]
+**تاریخ:** 2026-07-10
+**ناحیه:** `LogTimeline.jsx`, `LogEventModal.jsx`
+**شدت:** Medium
+
+**علامت (Symptom):** کاربر وضعیت را از متوقف → فعال عوض می‌کرد، ولی کارت تاریخچه طوری دیده می‌شد که انگار از فعال به متوقف رفته.
+
+**علت ریشه‌ای (Root cause):** داده و پارس درست بود (`status: paused → active`). ردیف chipها در flex والدِ RTL از راست چیده می‌شد؛ از/به جایشان عوض به‌نظر می‌رسید (مقصد سمت چپ، مبدأ سمت راست).
+
+**راه‌حل (Fix):** ردیف chip در جهت RTL صفحه بماند (بدون `dir="ltr"`): مبدأ راست، مقصد چپ، `arrowLeft` به مقصد اشاره می‌کند؛ نقطهٔ timeline با `statusBadge(ev.to)` همرنگ مقصد. لاگ روی دیسک دست نخورده.
+
+**درس‌آموخته (Lesson):** برای from/to در UI فارسی، `dir="ltr"` + `arrowLeft` فلش را به مبدأ می‌چسباند و با رنگ مقصد تناقض می‌سازد. یا RTL طبیعی + فلش به مقصد، یا LTR + `arrowRight` — مخلوط نکن.
+
+### #26 — کارت تاریخچه: سرریز لینک + پارس حریص عنوان work [FIXED]
+**تاریخ:** 2026-07-10
+**ناحیه:** `shared/log.js`, `client/src/components/Detail/LogTimeline.jsx`, `LogEventModal.jsx`
+**شدت:** Medium
+
+**علام (Symptom):** URL و متن از کارت timeline بیرون می‌زدند؛ گاهی عنوان/توضیح با `link:"..."` قاطی می‌شد. متا تاریخ مطلق بود نه نسبی.
+
+**علت ریشه‌ای (Root cause):** (۱) گروه عنوان در regex `work:` هنوز greedy بود (`"(.*)"`) و با وجود non-greedy بودن توضیحات (#11)، وقتی چند فیلد نقل‌قولی بود عنوان می‌توانست `" | "desc` را ببلعد. (۲) کارت URL خام را نشان می‌داد و `overflow`/`min-w-0`/`break-words` نداشت.
+
+**راه‌حل (Fix):** عنوان work هم non-greedy (`"(.*?)"`). کارت: فقط تیتر + متن clamp + متا `relativePastFa`؛ لینک فقط آیکون. کلیک → مودال جزئیات با لینک کامل و دکمه ویرایش. `overflow: hidden` روی `.timeline-card`.
+
+**درس‌آموخته (Lesson):** همه گروه‌های `"..."` پشت‌سرهم در یک خط لاگ باید non-greedy باشند. در کارت باریک timeline هرگز URL کامل نشان نده — آیکون + جزئیات در مودال.
+
 ### #25 — سایه کارت‌های BoardView در ستون‌ها بریده می‌شد [FIXED]
 **تاریخ:** 2026-07-10
 **ناحیه:** `client/src/components/Board/BoardView.jsx`
@@ -69,7 +108,7 @@
 
 **راه‌حل ناموفق (Attempted fix — reverted):** `background-color: var(--bg)` روی input/textarea/select + `appearance: none` + overrideهای datepicker. این پس‌زمینهٔ opaque فرزند، سطح و سایهٔ inset والد `.neu-concave` را می‌پوشاند — فیلدها تخت و بدون چاه نئومورفیک دیده می‌شدند (متن روی پس‌زمینهٔ صفحه شناور).
 
-**وضعیت فعلی:** استایل فرم به حالت قبل از #23 برگشت (`background: transparent` روی کنترل‌ها؛ بدون override opaque روی select/datepicker). ظاهر چاه‌های `neu-concave` دوباره درست است. کنتراست dark-mode select هنوز OPEN است — راه‌حل بعدی نباید پس‌زمینهٔ opaque روی فرزند داخل `.neu-concave` بگذارد. توجه: revert اولیه `appearance: none` را هم حذف کرد و فلش دوبل را برگرداند — جداگانه در #24 رفع شد.
+**وضعیت فعلی:** استایل فرم به حالت قبل از #23 برگشت (`background: transparent` روی کنترل‌ها؛ بدون override opaque روی select/datepicker). ظاهر چاه‌های `neu-concave` دوباره درست است. کنتراست پاپ‌آپ native select در dark با #28 (`color-scheme` + `option`) رفع شد — بدون opaque روی خود select.
 
 **درس‌آموخته (Lesson):** داخل `.neu-concave` کنترل‌ها باید `background: transparent` بمانند تا inset shadow والد دیده شود. برای کنتراست dark روی native `<select>` راه‌حل جداگانه لازم است (مثلاً wrapper/custom select)، نه `background-color: var(--bg)` روی خود کنترل. هنگام revert، `appearance: none` را اگر chevron سفارشی دارید نگه دارید.
 

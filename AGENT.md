@@ -20,7 +20,7 @@
 
 ## ۰. وضعیت فعلی
 
-**آخرین به‌روزرسانی:** 2026-07-10 — ProjectTree: badge وضعیت در ردیف باریک فقط نقطه رنگی (container query).
+**آخرین به‌روزرسانی:** 2026-07-10 — LogTimeline: کارت خلاصه (تیتر/متن/متا نسبی/آیکون لینک) + مودال جزئیات با ویرایش؛ پارس work عنوان non-greedy.
 
 | فاز | وضعیت | توضیح |
 |-----|-------|-------|
@@ -106,7 +106,7 @@ ProjectManagment/
         │   └── neu-components.css ✅ neu-convex/concave/flat/btn + btn/badge/modal/tree/timeline
         ├── api/client.js       ✅ request + ApiError + api.{… resetStats, clearCurrent skip_log …}
         ├── lib/
-        │   ├── constants.js    ✅ STATUS/PRIORITY/DUE_TONE_BADGE/TAG_BADGE_COLORS + OPTIONS + STOP_NOTE_MIN + VIEWS (focus cap → `@shared/focus.js`)
+        │   ├── constants.js    ✅ STATUS/statusBadge/PRIORITY/DUE_TONE_BADGE/TAG_BADGE_COLORS + OPTIONS + STOP_NOTE_MIN + VIEWS (focus cap → `@shared/focus.js`)
         │   ├── format.js       ✅ toFa / formatDateTime / parseLog / replaceLogLineAt / …
         │   ├── persianDatepicker.js ✅ lazy-load vendor Jalali picker
         │   ├── treeWalk.js     ✅ collectProjects / pickFocusTask / collectTasks / tags / search
@@ -147,7 +147,7 @@ ProjectManagment/
 15. **ویرایش تاریخچه:** آیکون مداد روی کارت `work`/`note`/`focus:stopped` → `EditLogEntryModal`؛ «ویرایش دستی» خام حذف شد.
 16. **`due_date` UI شمسی:** `JalaliDatePicker` (vendor تحت `public/vendor/persian-datepicker`)؛ ذخیره همچنان Gregorian `YYYY-MM-DD`.
 17. **تب تسک‌ها** (`view: 'projects'`، برچسب UI «تسک‌ها»): کاتالوگ همه تسک‌ها — grid/list؛ هر کارت: پروژهٔ root، عنوان، وضعیت/اولویت/مهلت (رنگ معنایی از `STATUS`/`PRIORITY`/`DUE_TONE_BADGE`)، «ایجاد:» با `relativePastFa(created_at)` از frontmatter (نه mtime/`updated_at`)؛ برچسب‌ها به‌صورت chip رنگی (`TAG_BADGE_COLORS`) پایین کارت؛ کلیک = DetailPanel؛ «شروع کار» = focus روی همان تسک.
-18. **رنگ badge معنایی:** `active`=soft-blue، `done`=soft-green، `paused`=soft-orange، `backlog`=soft-slate؛ اولویت `today`/`high`=soft-red، `normal`=soft-orange، `low`=soft-slate؛ مهلت overdue=soft-red، today=soft-orange، soon=soft-blue، later=soft-slate. در `ProjectTree`، `.tree-status-badge` با `@container tree-row (max-width: 280px)` متن را مخفی می‌کند و فقط نقطه رنگی می‌ماند (`title`/`aria-label` = برچسب کامل)؛ کارت‌های تسک همچنان متن کامل دارند.
+18. **رنگ badge معنایی + کانسیستنسی وضعیت:** نقشه فقط در `constants.js` (`STATUS` / `PRIORITY` / `DUE_TONE_BADGE`). `active`=soft-blue، `done`=soft-green، `paused`=soft-orange، `backlog`=soft-slate؛ اولویت `today`/`high`=soft-red، `normal`=soft-orange، `low`=soft-slate؛ مهلت overdue=soft-red، today=soft-orange، soon=soft-blue، later=soft-slate. **هر UI وضعیت** (`StatusBadge`، نقطهٔ timeline برای `status:`، chipهای from/to در مودال لاگ، هدر ستون برد) باید از `statusBadge(status)` / `STATUS[status].badge` استفاده کند — `soft-*` را برای وضعیت hardcode نکن. برای رویداد تغییر وضعیت، رنگ نقطه و chip مقصد از `ev.to` است. در `ProjectTree`، `.tree-status-badge` با `@container tree-row (max-width: 280px)` متن را مخفی می‌کند و فقط نقطه رنگی می‌ماند؛ کارت‌های تسک همچنان متن کامل دارند.
 19. **ریست آمار:** `POST /api/stats/reset` با `{ scope:'task'|'project', path }` — پاک کردن `## Log`؛ برای پروژه همه تسک‌های زیرپوشه.
 20. **تم UI:** پیش‌فرض light؛ toggle در `TopBar` (`.theme-toggle` با آیکون ماه/خورشید FA6). ترجیح در `localStorage` کلید `pm-theme`. توکن‌ها در `client/src/styles/neu-*.css`؛ `data-theme` روی `<html>` (نه class `.dark`). Tailwind v4 `@theme` + `@tailwindcss/vite`.
 21. **سایدبار:** دسکتاپ **۲۱٪** عرض viewport (`21vw`)؛ موبایل drawer **۸۰٪** (`80vw`) از `right-0` + همبرگر.
@@ -292,6 +292,7 @@ due_date: "YYYY-MM-DD"         # Phase 3
 - [ ] ProjectTree: در سایدبار باریک / ردیف عمیق، badge وضعیت فقط نقطه رنگی است و عنوان تسک truncate می‌شود نه متن badge؛ hover روی نقطه برچسب کامل را نشان می‌دهد؛ کارت‌های «تسک‌ها» همچنان متن کامل دارند
 - [ ] `.num` فقط روی توکن عددی خالص (شمارنده/ساعت/لینک LTR)؛ نه روی `formatDateTime` یا عبارات ترکیبی فارسی
 - [ ] `LogTimeline`: newest بالا؛ بج «آخرین» روی کارت اول؛ ویرایش با `ev.index` فایل
+- [ ] `LogTimeline` کارت: بدون سرریز URL؛ لینک فقط آیکون؛ متا نسبی؛ کلیک → جزئیات + ویرایش
 - [ ] تم dark: `[data-theme="dark"]` — بدون flash هنگام reload
 - [ ] تم dark: `Select` / `Input` / `Textarea` / `JalaliDatePicker` پس‌زمینه `var(--bg)` و متن خوانا؛ popup تاریخ هم تم‌دار
 
@@ -367,6 +368,8 @@ Phase 2 کامل است. موارد زیر برای فازهای بعدی:
 - **`DetailPanel` دو ستونه (از `lg` به بالا):** ستون اصلی (اول در DOM = راست در RTL): عنوان، `FrontmatterEditor`، نوار ذخیره/حذف. ستون کناری (دوم = چپ در RTL): `LogTimeline` با `variant="side"`، عرض ثابت `360px`، `sticky top-5`، `max-h` viewport و اسکرول داخلی روی لیست رویدادها.
 - **`LogTimeline` prop `variant`:** مقدار پیش‌فرض `inline`؛ `side` برای ستون کناری — هدر و دکمه‌ها ثابت، فقط timeline اسکرول می‌شود.
 - **`LogTimeline` فاصله عمودی لیست:** wrapper دور `ol.timeline-spine` کلاس `py-3` دارد تا سایهٔ کارت اول/آخر زیر `overflow-y-auto` بریده نشود (بدون تغییر تراز خط spine).
+- **`LogTimeline` کارت رویداد:** فقط تیتر + متن (`line-clamp`) + متا `relativePastFa` (بیش از ۳۰ روز → شمسی). لینک روی کارت فقط آیکون؛ URL در مودال جزئیات. `.timeline-card` دارای `min-width: 0` و `overflow: hidden`. مداد برای `work` / `note` / `focus:stopped`؛ از مودال جزئیات هم «ویرایش» باز می‌شود.
+- **پارس `work:`:** هر دو گروه عنوان و توضیحات non-greedy (`"(.*?)"`) — عنوان greedy با لینک، `" | "desc` را می‌بلعد (#11 + #26).
 - **موبایل (`< lg`):** ستون‌ها زیر هم — اصلی بالا، تاریخچه پایین با `border-t`.
 
 ### تصمیمات ثبت‌شده در session ۸ (۲۰۲۶-۰۷-۰۷): پدینگ عمودی سایدبار
@@ -436,6 +439,7 @@ Phase 2 کامل است. موارد زیر برای فازهای بعدی:
 - **KPI روزهای پیاپی در Insights:** کامپوننت `Kpi` پراپ `numeric` گرفت (پیش‌فرض `true`) و برای `روزهای پیاپی` مقدار `numeric={false}` تنظیم شد تا عبارت «۲ روز» با ترتیب درست RTL نمایش داده شود.
 - **Bidi تاریخ شمسی در تاریخچه (2026-07-10):** `.num` از `formatDateTime` در `EventCard` / `LogEventModal` حذف شد تا روز در ابتدای RTL بماند (#18).
 - **بج «آخرین» (2026-07-10):** timeline با sort نزولی timestamp به‌صورت newest-first؛ `isLatest={i === 0}` (#20، بعداً به‌جای `reverse` خام).
+- **کارت تاریخچه (2026-07-10):** خلاصه بدون URL؛ متا نسبی؛ مودال جزئیات + ویرایش؛ عنوان `work:` non-greedy (#26).
 - **زمان تمرکز روزانه خالی (#21, 2026-07-10):** `DailyBars`/`HourHistogram` با stretch + fill مطلق؛ `computeSessions` sort زمانی؛ آمار فقط open session برای `is_current`؛ `appendToLog` در انتهای `## Log`؛ `skip_log` هم `focus: stopped | ""` می‌نویسد. UX روزانه: برچسب max مدت در سمت چپ؛ hover = تاریخ + مدت + تا ۵ تسک/پروژه (`perDay[].contributors`). UX ساعات پربازده: برچسب هر ساعت ۰–۲۳ زیر ستون (`dir=ltr` برای محور زمان)؛ hover مشترک `ChartTooltip` با ساعت + مدت.
 - **Multi-focus (2026-07-10):** تا ۴ تسک همزمان `is_current`؛ `PUT` با `path` additive؛ سقف → 400 فارسی؛ clear با `{ clear:true, path }`؛ بنر/Today لیست چندتایی؛ هر تسک جلسهٔ خودش را در Log نگه می‌دارد.
 - **تاریخچه:** حذف «ویرایش دستی»؛ آیکون مداد + `EditLogEntryModal`؛ helpers در `shared/log.js` (`replaceLogLineAt`, `clearLogSectionContent`)؛ رفع stale UI با `setLogDraft(null)` بعد از clear focus.
@@ -447,7 +451,10 @@ Phase 2 کامل است. موارد زیر برای فازهای بعدی:
 - **هدر Today:** دکمه‌های «پروژه» / «تسک» روبه‌روی عنوان «امروز» (ساخت ریشه / inbox مثل سایدبار).
 - **تب تسک‌ها** (view id=`projects`): کاتالوگ همه تسک‌ها (نه پروژه) — کارت/لیست با root پروژه، عنوان، وضعیت، اولویت، مهلت، تاریخ ایجاد، یادداشت، شروع کار؛ کلیک → DetailPanel.
 - **رنگ معنایی badge (2026-07-10):** `STATUS`/`PRIORITY`/`DUE_TONE_BADGE` در `constants.js`؛ variant جدید `soft-slate`؛ chipهای برچسب روی `TaskCard` پایین کارت با `TAG_BADGE_COLORS` (مشترک با `FrontmatterEditor`).
-- **فرم / Select (#23 REVERTED, #24 FIXED, 2026-07-10):** تلاش opaque `var(--bg)` روی input/select ظاهر `neu-concave` را خراب کرد؛ به `background: transparent` برگشت. revert اشتباهاً `appearance: none` را هم برداشت → فلش دوبل (#24)؛ دوباره فقط `appearance: none` (+ vendor) بدون opaque bg بازگردانده شد. کنتراست dark select هنوز باز است — روی فرزند داخل concave پس‌زمینهٔ opaque نگذار.
+- **کانسیستنسی رنگ وضعیت (2026-07-10):** `statusBadge()`؛ نقطهٔ `LogTimeline` برای `status:` و chipهای from/to از `STATUS[].badge` (مقصد = `ev.to`)؛ CSS `.timeline-dot.soft-*` با `--badge-*-text`. قانون در `knowledge/ui/design-system.md` و قرارداد ۱۸.
+- **ترتیب from→to در تاریخچه (#27, 2026-07-10):** ردیف chip بدون `dir="ltr"` (RTL طبیعی): مقصد چپ + `arrowLeft`؛ نقطه با `statusBadge(ev.to)`. `dir="ltr"`+`arrowLeft` فلش را به مبدأ می‌چسباند و با رنگ مقصد تناقض می‌سازد.
+- **فرم / Select (#23 REVERTED, #24 FIXED, #28 FIXED, 2026-07-10):** opaque روی select چاه neu را خراب کرد (#23). `appearance: none` برای فلش سفارشی (#24). پاپ‌آپ dark: `color-scheme: inherit` + `option { background: var(--bg); color: var(--text-dark) }` بدون opaque روی خود select (#28).
+- **Placeholder فرم‌ها (2026-07-10):** همه `input`/`textarea` با `::placeholder` سراسری در `neu-components.css` — `color-mix(... var(--text-faint) 80%, transparent)` تا ~۲۰٪ کمرنگ‌تر از `--text-faint` باشند و فرم شلوغ به‌نظر نرسد.
 
 **تأیید:** `npm test` (۱۹ تست پاس).
 

@@ -55,7 +55,9 @@ Legacy PM UI Kit (`pm-ui-kit.md`) is superseded for visual design.
 - Detail panel: metadata column on the right; history timeline in sticky left aside (~360px); pencil icon on editable history cards.
 
 - Tasks catalog (nav «تسک‌ها»): grid (~3/row) or list; layout key `pm-tasks-layout`. Header: status filter chips (`همه` + `STATUS_OPTIONS`) + optional tag `Select` when tags exist (client-side on `status` / `tags`). Card shows root project, title, status/priority/due (semantic `soft-*` badges), relative created label (`ایجاد: امروز` / `دیروز` / `N روز پیش` via `relativePastFa` on frontmatter `created_at`; absolute Jalali in `title`), start-work; tags as colored chips at card bottom (`TAG_BADGE_COLORS`).
+- Timeline status-change chips: keep page RTL (no `dir="ltr"`). DOM order `from` then `arrowLeft` then `to` → visual destination on the left (arrow points to it). Dot uses `statusBadge(ev.to)` so it matches the destination badge (#27).
 - Badge semantics live in `constants.js`: `STATUS`, `PRIORITY`, `DUE_TONE_BADGE`; neutral/muted uses `soft-slate` (tokens in `neu-tokens` / `neu-theme`).
+- **Status color consistency (required):** Any UI that shows a task status — `StatusBadge`, timeline dots on status-change events, log modal from/to chips, board column headers — MUST use `STATUS[status].badge` via `statusBadge(status)` (or `StatusBadge`). Never hardcode `soft-blue` / `soft-orange` / etc. for a status. For log `status:` events, color the timeline dot and the **destination** chip from `ev.to` (e.g. backlog→active → active blue). Dot fill uses the matching `--badge-*-text` token so it matches the badge icon color.
 
 - Project tree folder icons by depth: root orange, mid purple, nested green (`tree-folder-icon--root|parent|child`).
 - Project tree status badges (`.tree-status-badge`): full text when the row is wide; at `@container tree-row (max-width: 280px)` collapse to colored-dot-only so the task title keeps priority (`title` / `aria-label` retain the full status label). Task cards elsewhere keep full-text badges.
@@ -65,7 +67,9 @@ Legacy PM UI Kit (`pm-ui-kit.md`) is superseded for visual design.
 - Main content scroller in `AppShell`: `p-5 sm:p-6` so outer neu shadows (~24px) are not clipped by `overflow-y-auto`; `scrollbar-none` hides the scrollbar while keeping wheel/touch scroll.
 - For custom select chevrons (`.select-wrap i`), native browser arrow is disabled on `<select>` via `appearance: none` (+ vendor prefixes) to avoid double indicators. Do not remove `appearance: none` when reverting opaque-bg experiments (#23/#24).
 - Form controls inside `.neu-concave` use `background: transparent` and `color: var(--text-dark)` so the parent concave well (inset shadow) remains visible. Do not set opaque `background-color: var(--bg)` on those children (#23 attempt broke field appearance and was reverted).
-- `JalaliDatePicker` input keeps `bg-transparent` inside `.neu-concave`; vendor datepicker popup colors are not overridden in `neu-components.css` (dark contrast for native select/datepicker still open).
+- Form placeholders (`input` / `textarea` `::placeholder`): `color-mix(in srgb, var(--text-faint) 80%, transparent)` with `opacity: 1` — ~20% quieter than full `--text-faint` so empty fields feel less cluttered (global rule in `neu-components.css`).
+- Native `<select>` dropdown popup in dark mode: keep select face transparent; style via `color-scheme: inherit` on the select and `option { background: var(--bg); color: var(--text-dark) }` (#28). Do not paint opaque bg on the `<select>` itself.
+- `JalaliDatePicker` input keeps `bg-transparent` inside `.neu-concave`; vendor datepicker popup colors are not overridden in `neu-components.css`.
 - `FrontmatterEditor` field `یادداشت زمینه` has no helper hint text; keep this area visually minimal.
 - `FrontmatterEditor` tags: chip UI (`.tag-chip-input` + `badge soft-*`); Enter commits, × / Backspace-on-empty removes; no comma-help caption under the field. Persist as `tags: string[]`.
 - `FrontmatterEditor` due date: show only the bare stored Gregorian `YYYY-MM-DD` under the picker (no «میلادی ذخیره‌شده» prefix, no Shamsi caption). Estimate minutes: no echo caption under the input.
@@ -75,6 +79,8 @@ Legacy PM UI Kit (`pm-ui-kit.md`) is superseded for visual design.
 - Jalali datetimes from `formatDateTime` (day + month name + time) must not use `.num`; keep RTL so the day stays first visually.
 - `LogTimeline` is newest-first; badge «آخرین» marks the top card (`isLatest` when display index is `0`).
 - `LogTimeline` list wrapper uses `py-3` so first/last neu card shadows are not clipped by the side-panel `overflow-y-auto` scroller.
+- Timeline cards show title + clamped body + `relativePastFa` meta only; optional link is an icon on the card (full URL in detail modal). Cards use `min-width: 0` / `overflow: hidden` / `break-words` so long URLs never spill.
+- Detail modal for a history event: full content, absolute Jalali datetime, link chip, and «ویرایش» when the event is editable (`work` / `note` / `focus:stopped`).
 - `BoardView` column card lists (`overflow-y-auto`) use `p-3` so `neu-convex` card shadows are not clipped on any side.
 
 

@@ -24,7 +24,7 @@ export function BoardView() {
   const columns = COLUMN_ORDER.map((status) => ({
     status,
     label: STATUS[status]?.label || status,
-    badge: STATUS[status]?.badge || 'soft-blue',
+    badge: STATUS[status]?.badge || 'soft-slate',
     tasks: tasks.filter((t) => (t.status || 'backlog') === status),
   }));
 

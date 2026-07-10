@@ -36,6 +36,16 @@ test('parseLogLine: work entry with link round-trips', () => {
   assert.equal(ev.link, 'http://x');
 });
 
+test('parseLogLine: work title stays non-greedy when link present', () => {
+  const raw =
+    '- 2026-07-10T12:00:00Z | work: "headroom" | "compress tokens for LLM" | link:"https://github.com/headroomlabs-ai/headroom"';
+  const ev = parseLogLine(raw);
+  assert.equal(ev.kind, 'work');
+  assert.equal(ev.title, 'headroom');
+  assert.equal(ev.description, 'compress tokens for LLM');
+  assert.equal(ev.link, 'https://github.com/headroomlabs-ai/headroom');
+});
+
 test('parseLogLine: quotes in notes are sanitised, not broken', () => {
   const line = focusStopLine('he said "hi"');
   const ev = parseLogLine(`- 2026-06-21T12:15:00Z | ${line}`);

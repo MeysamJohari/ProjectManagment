@@ -1,4 +1,6 @@
 // Persian labels + neumorphic badge class maps (semantic soft-* colors).
+// Rule: any UI that represents a status MUST use STATUS[status].badge
+// (StatusBadge, timeline dots, log modal chips). Never hardcode soft-*.
 
 export const STATUS = {
   active: { label: 'فعال', badge: 'soft-blue' },
@@ -6,6 +8,11 @@ export const STATUS = {
   done: { label: 'انجام‌شده', badge: 'soft-green' },
   backlog: { label: 'بک‌لاگ', badge: 'soft-slate' },
 };
+
+/** soft-* class for a status key; unknown → soft-slate. */
+export function statusBadge(status) {
+  return STATUS[status]?.badge || 'soft-slate';
+}
 
 export const STATUS_OPTIONS = [
   { value: 'active', label: 'فعال' },

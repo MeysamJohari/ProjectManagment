@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   parseLogFromBody,
   extractLogRawText,
-  formatDateTime,
+  relativePastFa,
   appendLogLine,
   noteLogPayload,
   workLogPayload,
@@ -11,7 +11,7 @@ import {
   replaceLogLineAt,
 } from '../../lib/format.js';
 import { focusStopLine, noteLine } from '@shared/log.js';
-import { STATUS } from '../../lib/constants.js';
+import { STATUS, statusBadge } from '../../lib/constants.js';
 import { EmptyState } from '../ui/Feedback.jsx';
 import { Button } from '../ui/Button.jsx';
 import { Icon } from '../ui/Icon.jsx';
@@ -24,6 +24,13 @@ function canEditEvent(ev) {
   if (ev.kind === 'work' || ev.kind === 'note') return true;
   if (ev.kind === 'focus' && ev.action === 'stopped') return true;
   return false;
+}
+
+function timelineDotClass(ev) {
+  if (ev.kind === 'focus') return 'timeline-dot focus';
+  if (ev.kind === 'note' || ev.kind === 'work') return 'timeline-dot note';
+  if (ev.kind === 'status') return `timeline-dot ${statusBadge(ev.to)}`;
+  return 'timeline-dot';
 }
 
 export function LogTimeline({ body, logRawText, onLogChange, onAddWork, variant = 'inline' }) {
@@ -75,6 +82,11 @@ export function LogTimeline({ body, logRawText, onLogChange, onAddWork, variant 
     onLogChange?.(next);
   };
 
+  const openEdit = (ev) => {
+    setSelected(null);
+    setEditing(ev);
+  };
+
   // Sort by timestamp desc for display (disk may be newest-first or oldest-first).
   // Keep ev.index as the file-order index for edits.
   const ordered = [...events].sort(
@@ -107,22 +119,12 @@ export function LogTimeline({ body, logRawText, onLogChange, onAddWork, variant 
             <ol className="timeline-spine">
               {ordered.map((ev, i) => (
                 <li key={`${ev.timestamp}-${i}`} className="relative mb-4 last:mb-0">
-                  <span
-                    className={`timeline-dot ${
-                      ev.kind === 'focus'
-                        ? 'focus'
-                        : ev.kind === 'note' || ev.kind === 'work'
-                          ? 'note'
-                          : ev.kind === 'status'
-                            ? 'status'
-                            : ''
-                    }`}
-                  />
+                  <span className={timelineDotClass(ev)} />
                   <div className="neu-flat timeline-card relative">
                     <button
                       type="button"
                       onClick={() => setSelected(ev)}
-                      className="w-full pe-10 text-right focus-ring rounded-[inherit]"
+                      className="w-full min-w-0 pe-10 text-right focus-ring rounded-[inherit]"
                     >
                       <EventCard ev={ev} isLatest={i === 0} />
                     </button>
@@ -133,7 +135,7 @@ export function LogTimeline({ body, logRawText, onLogChange, onAddWork, variant 
                         aria-label="ویرایش"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setEditing(ev);
+                          openEdit(ev);
                         }}
                         className="absolute left-2 top-2 rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg)] hover:text-[var(--accent-blue)] focus-ring"
                       >
@@ -157,7 +159,13 @@ export function LogTimeline({ body, logRawText, onLogChange, onAddWork, variant 
         </Button>
       </div>
 
-      <LogEventModal event={selected} open={!!selected} onClose={() => setSelected(null)} />
+      <LogEventModal
+        event={selected}
+        open={!!selected}
+        onClose={() => setSelected(null)}
+        canEdit={canEditEvent(selected)}
+        onEdit={openEdit}
+      />
       <AddLogEntryModal open={addOpen} onConfirm={handleAddEntry} onClose={() => setAddOpen(false)} />
       <EditLogEntryModal
         open={!!editing}
@@ -170,72 +178,108 @@ export function LogTimeline({ body, logRawText, onLogChange, onAddWork, variant 
 }
 
 function EventCard({ ev, isLatest }) {
+  const meta = relativePastFa(ev.timestamp);
+
   if (ev.kind === 'status') {
     const from = STATUS[ev.from]?.label || ev.from;
     const to = STATUS[ev.to]?.label || ev.to;
     return (
-      <>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-body-sm font-medium text-[var(--text-dark)]">تغییر وضعیت</span>
-          {isLatest && <span className="badge soft-blue">آخرین</span>}
-        </div>
-        <div className="mt-1 flex items-center gap-1.5 text-body-sm text-[var(--text-muted)]">
-          <span>{from}</span>
-          <Icon name="arrowLeft" size={12} />
-          <span className="font-medium text-[var(--text-dark)]">{to}</span>
-        </div>
-        <p className="mt-1.5 text-caption text-[var(--text-faint)]">{formatDateTime(ev.timestamp)}</p>
-      </>
+      <CardShell
+        title="تغییر وضعیت"
+        isLatest={isLatest}
+        meta={meta}
+        body={
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <span className={`badge shrink-0 ${statusBadge(ev.from)}`}>{from}</span>
+            <Icon name="arrowLeft" size={12} className="shrink-0 text-[var(--text-faint)]" />
+            <span className={`badge shrink-0 ${statusBadge(ev.to)}`}>{to}</span>
+          </div>
+        }
+      />
     );
   }
 
   if (ev.kind === 'focus') {
     const started = ev.action === 'started';
     return (
-      <>
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-body-sm font-medium text-[var(--accent-blue)]">
-            <Icon name={started ? 'play' : 'square'} size={14} />
-            {started ? 'شروع تمرکز' : 'توقف تمرکز'}
-          </div>
-          {isLatest && <span className="badge soft-blue">آخرین</span>}
-        </div>
-        {!started && ev.note && (
-          <p className="mt-1.5 line-clamp-3 whitespace-pre-wrap text-body-sm text-[var(--text-muted)]">
-            «{ev.note}»
-          </p>
-        )}
-        <p className="mt-1.5 text-caption text-[var(--text-faint)]">{formatDateTime(ev.timestamp)}</p>
-      </>
+      <CardShell
+        title={started ? 'شروع تمرکز' : 'توقف تمرکز'}
+        titleIcon={started ? 'play' : 'square'}
+        titleClass="text-[var(--accent-blue)]"
+        isLatest={isLatest}
+        meta={meta}
+        body={
+          !started && ev.note ? (
+            <p className="line-clamp-3 break-words whitespace-pre-wrap text-body-sm text-[var(--text-muted)]">
+              {ev.note}
+            </p>
+          ) : null
+        }
+      />
     );
   }
 
   if (ev.kind === 'note' || ev.kind === 'work') {
+    const title =
+      ev.kind === 'work' ? ev.title || 'کار انجام‌شده' : 'کار انجام‌شده';
+    const bodyText = ev.kind === 'work' ? ev.description : ev.text;
+    const hasLink = ev.kind === 'work' && !!ev.link;
+
     return (
-      <>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-body-sm font-medium text-[var(--text-dark)]">
-            {ev.kind === 'work' ? ev.title || 'کار انجام‌شده' : 'کار انجام‌شده'}
-          </span>
-          {isLatest && <span className="badge soft-blue">آخرین</span>}
-        </div>
-        <p className="mt-1.5 line-clamp-4 whitespace-pre-wrap text-body-sm text-[var(--text-muted)]">
-          {ev.kind === 'work' ? ev.description : ev.text}
-        </p>
-        {ev.kind === 'work' && ev.link && (
-          <p className="mt-1 truncate text-caption text-[var(--accent-blue)] num" dir="ltr">
-            {ev.link}
-          </p>
-        )}
-        <p className="mt-1.5 text-caption text-[var(--text-faint)]">{formatDateTime(ev.timestamp)}</p>
-      </>
+      <CardShell
+        title={title}
+        isLatest={isLatest}
+        meta={meta}
+        trailing={
+          hasLink ? (
+            <span
+              className="inline-flex shrink-0 items-center justify-center rounded-lg p-1 text-[var(--accent-blue)]"
+              title="دارای لینک"
+              aria-label="دارای لینک"
+            >
+              <Icon name="link" size={14} />
+            </span>
+          ) : null
+        }
+        body={
+          bodyText ? (
+            <p className="line-clamp-3 break-words whitespace-pre-wrap text-body-sm text-[var(--text-muted)]">
+              {bodyText}
+            </p>
+          ) : null
+        }
+      />
     );
   }
 
   return (
-    <>
-      <p className="text-body-sm text-[var(--text-dark)]">{ev.text || 'رویداد'}</p>
-      <p className="mt-1 text-caption text-[var(--text-faint)]">{formatDateTime(ev.timestamp)}</p>
-    </>
+    <CardShell
+      title={ev.text || 'رویداد'}
+      isLatest={isLatest}
+      meta={meta}
+    />
+  );
+}
+
+function CardShell({ title, titleIcon, titleClass, isLatest, meta, body, trailing }) {
+  return (
+    <div className="min-w-0 overflow-hidden">
+      <div className="flex min-w-0 items-start justify-between gap-2">
+        <div
+          className={`flex min-w-0 flex-1 items-center gap-1.5 text-body-sm font-medium text-[var(--text-dark)] ${titleClass || ''}`}
+        >
+          {titleIcon && <Icon name={titleIcon} size={14} className="shrink-0" />}
+          <span className="min-w-0 truncate">{title}</span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          {trailing}
+          {isLatest && <span className="badge soft-blue">آخرین</span>}
+        </div>
+      </div>
+      {body && <div className="mt-1.5 min-w-0">{body}</div>}
+      {meta && (
+        <p className="mt-1.5 text-caption text-[var(--text-faint)]">{meta}</p>
+      )}
+    </div>
   );
 }

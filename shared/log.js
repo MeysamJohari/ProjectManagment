@@ -74,7 +74,8 @@ export function parseLogLine(rawLine) {
   if ((m = rest.match(/^note:\s*"(.*)"$/))) {
     return { timestamp, kind: 'note', text: m[1] };
   }
-  if ((m = rest.match(/^work:\s*"(.*)"\s*\|\s*"(.*?)"(.*)$/))) {
+  // Title must be non-greedy — a greedy `(.*)` steals `" | "desc` when a link is present.
+  if ((m = rest.match(/^work:\s*"(.*?)"\s*\|\s*"(.*?)"(.*)$/))) {
     return {
       timestamp,
       kind: 'work',

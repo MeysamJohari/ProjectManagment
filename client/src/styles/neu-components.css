@@ -200,6 +200,13 @@
     resize: none;
   }
 
+  /* Placeholders: 20% quieter than --text-faint so forms feel less busy */
+  input::placeholder,
+  textarea::placeholder {
+    color: color-mix(in srgb, var(--text-faint) 80%, transparent);
+    opacity: 1;
+  }
+
   .field .neu-concave select,
   .neu-concave > select {
     cursor: pointer;
@@ -208,6 +215,22 @@
     -webkit-appearance: none;
     -moz-appearance: none;
     background-image: none;
+  }
+
+  /*
+   * Native <select> popup (options list) — dark/light via tokens.
+   * Do NOT set opaque background on the <select> itself inside .neu-concave (#23).
+   * color-scheme helps OS/Chrome paint the popup; option colors cover where supported.
+   */
+  [data-theme='dark'] .field .neu-concave select,
+  [data-theme='dark'] .neu-concave > select {
+    color-scheme: dark;
+  }
+
+  .field .neu-concave select option,
+  .neu-concave > select option {
+    background-color: var(--bg);
+    color: var(--text-dark);
   }
 
   .select-wrap {
@@ -587,16 +610,39 @@
   .timeline-dot.note {
     background: var(--accent-green);
   }
-  .timeline-dot.status {
-    background: var(--accent-orange);
+  /* Status-change dots: same soft-* as STATUS[].badge / StatusBadge */
+  .timeline-dot.soft-blue {
+    background: var(--badge-blue-text);
+  }
+  .timeline-dot.soft-orange {
+    background: var(--badge-orange-text);
+  }
+  .timeline-dot.soft-green {
+    background: var(--badge-green-text);
+  }
+  .timeline-dot.soft-red {
+    background: var(--badge-red-text);
+  }
+  .timeline-dot.soft-purple {
+    background: var(--badge-purple-text);
+  }
+  .timeline-dot.soft-slate {
+    background: var(--badge-slate-text);
   }
 
   .timeline-card {
     width: 100%;
+    min-width: 0;
+    overflow: hidden;
     padding: 12px 14px;
     border-radius: var(--radius-md);
     text-align: right;
     transition: box-shadow 0.15s ease;
+  }
+
+  .timeline-card .break-words {
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
 
   .timeline-card:hover {

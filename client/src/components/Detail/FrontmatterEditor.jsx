@@ -74,7 +74,7 @@ export function FrontmatterEditor({ frontmatter, onChange }) {
         <TagChipInput
           tags={draft.tags}
           onChange={(tags) => update({ tags })}
-          placeholder="برچسب‌ها…"
+          placeholder="با اینتر از هم جدا کنید"
         />
       </Field>
 

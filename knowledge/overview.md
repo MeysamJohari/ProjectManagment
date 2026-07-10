@@ -38,5 +38,6 @@ Local-first personal project management tool. User data is stored as Markdown fi
 # Agent Notes
 
 - Start from `AGENTS.md` and `knowledge/index.md`.
+- End-user install/run docs live in root `README.md` (keep in sync when scripts, ports, or env vars change).
 - Use `AGENT.md` for detailed legacy project memory.
 - Update `KNOWN_ISSUES.md` when fixing or discovering a bug root cause.
