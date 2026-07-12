@@ -20,7 +20,7 @@
 
 ## ۰. وضعیت فعلی
 
-**آخرین به‌روزرسانی:** 2026-07-10 — LogTimeline: کارت خلاصه (تیتر/متن/متا نسبی/آیکون لینک) + مودال جزئیات با ویرایش؛ پارس work عنوان non-greedy.
+**آخرین به‌روزرسانی:** 2026-07-12 — Insights `DistributionBars`: مدت‌زمان فقط ساعت+دقیقه (`formatDurationFa(..., { maxUnit: 'hours' })`)، بدون تبدیل به روز.
 
 | فاز | وضعیت | توضیح |
 |-----|-------|-------|
@@ -278,7 +278,7 @@ due_date: "YYYY-MM-DD"         # Phase 3
 - [ ] یادداشت زمینه با رشد متن، textarea را بزرگ‌تر می‌کند (maxHeight)
 - [ ] فولدرهای پروژه با drag-and-drop قابل مرتب‌سازی هستند
 - [ ] حذف تسک/پروژه permanent است و تسک‌های نمونه پس از حذف برنمی‌گردند
-- [ ] `DetailPanel`: ستون اصلی (عنوان، frontmatter، ذخیره) راست؛ تاریخچه (`LogTimeline`) در ستون چپ با عرض ~۳۶۰px، sticky و اسکرول داخلی
+- [ ] `DetailPanel`: ستون اصلی (عنوان، frontmatter، ذخیره) راست؛ تاریخچه (`LogTimeline`) در ستون چپ با عرض ~۳۶۰px (باز) یا نوار ~۵۲px (بسته)، sticky و اسکرول داخلی؛ باز/بسته افقی از چپ
 - [ ] دکمه‌ی تم در TopBar بین light/dark سوییچ می‌کند و بعد از reload حفظ می‌شود
 - [ ] ساخت پوشه/زیرپروژه: پوشه‌های باز باز می‌مانند؛ درخت skeleton نمی‌زند
 - [ ] سایدبار دسکتاپ ~۲۱٪ عرض صفحه؛ drawer موبایل ~۸۰٪ هنگام باز شدن
@@ -290,9 +290,11 @@ due_date: "YYYY-MM-DD"         # Phase 3
 - [ ] آیکون‌های Font Awesome در TopBar، درخت، timeline رندر می‌شوند
 - [ ] ProjectTree: ردیف‌های درخت `min-height: 46px` با آیکون‌های بزرگ‌تر (`18px` نوع نود، `16px` اکشن/chevron) و پدینگ wrapper کمتر (`px-1.5 py-0.5`)
 - [ ] ProjectTree: در سایدبار باریک / ردیف عمیق، badge وضعیت فقط نقطه رنگی است و عنوان تسک truncate می‌شود نه متن badge؛ hover روی نقطه برچسب کامل را نشان می‌دهد؛ کارت‌های «تسک‌ها» همچنان متن کامل دارند
+- [ ] ProjectTree: hover روی ردیف فولدر/تسک (دکمهٔ عنوان) نام کامل را در tooltip بومی (`title`) نشان می‌دهد — مخصوصاً وقتی indent تو‌در‌تو عنوان را truncate کرده
 - [ ] `.num` فقط روی توکن عددی خالص (شمارنده/ساعت/لینک LTR)؛ نه روی `formatDateTime` یا عبارات ترکیبی فارسی
 - [ ] `LogTimeline`: newest بالا؛ بج «آخرین» روی کارت اول؛ ویرایش با `ev.index` فایل
 - [ ] `LogTimeline` کارت: بدون سرریز URL؛ لینک فقط آیکون؛ متا نسبی؛ کلیک → جزئیات + ویرایش
+- [ ] `LogTimeline`: توضیح چندخطی در «ثبت کار» به‌صورت تیتر+توضیح (نه متن خام `work:`)؛ مداد ویرایش دارد
 - [ ] تم dark: `[data-theme="dark"]` — بدون flash هنگام reload
 - [ ] تم dark: `Select` / `Input` / `Textarea` / `JalaliDatePicker` پس‌زمینه `var(--bg)` و متن خوانا؛ popup تاریخ هم تم‌دار
 
@@ -367,9 +369,10 @@ Phase 2 کامل است. موارد زیر برای فازهای بعدی:
 
 - **`DetailPanel` دو ستونه (از `lg` به بالا):** ستون اصلی (اول در DOM = راست در RTL): عنوان، `FrontmatterEditor`، نوار ذخیره/حذف. ستون کناری (دوم = چپ در RTL): `LogTimeline` با `variant="side"`، عرض ثابت `360px`، `sticky top-5`، `max-h` viewport و اسکرول داخلی روی لیست رویدادها.
 - **`LogTimeline` prop `variant`:** مقدار پیش‌فرض `inline`؛ `side` برای ستون کناری — هدر و دکمه‌ها ثابت، فقط timeline اسکرول می‌شود.
+- **`LogTimeline` جمع‌شونده افقی (side):** `DetailPanel` عرض aside را با `transition-[width]` بین `52px` (بسته) و `360px` (باز) عوض می‌کند — جمع به چپ، باز شدن به راست. حالت بسته: نوار عمودی با `chevronRight` + آیکون history + «تاریخچه» با `writing-mode: vertical-rl`. حالت باز: هدر با `chevronLeft` برای بستن. موبایل (`< lg`): همان toggle ولی هدر افقی فشرده. پیش‌فرض بسته؛ `pm-history-open`؛ props اختیاری `open` / `onToggle`.
 - **`LogTimeline` فاصله عمودی لیست:** wrapper دور `ol.timeline-spine` کلاس `py-3` دارد تا سایهٔ کارت اول/آخر زیر `overflow-y-auto` بریده نشود (بدون تغییر تراز خط spine).
 - **`LogTimeline` کارت رویداد:** فقط تیتر + متن (`line-clamp`) + متا `relativePastFa` (بیش از ۳۰ روز → شمسی). لینک روی کارت فقط آیکون؛ URL در مودال جزئیات. `.timeline-card` دارای `min-width: 0` و `overflow: hidden`. مداد برای `work` / `note` / `focus:stopped`؛ از مودال جزئیات هم «ویرایش» باز می‌شود.
-- **پارس `work:`:** هر دو گروه عنوان و توضیحات non-greedy (`"(.*?)"`) — عنوان greedy با لینک، `" | "desc` را می‌بلعد (#11 + #26).
+- **پارس `work:`:** هر دو گروه عنوان و توضیحات non-greedy (`"(.*?)"`) — عنوان greedy با لینک، `" | "desc` را می‌بلعد (#11 + #26). فیلدهای متنی با `sanitizeLogField` تک‌خطی می‌شوند؛ `splitLogLines` خطوط ادامه‌دار را دوباره به هم می‌چسباند؛ پارس fallback برای `"` بسته‌نشده (#29).
 - **موبایل (`< lg`):** ستون‌ها زیر هم — اصلی بالا، تاریخچه پایین با `border-t`.
 
 ### تصمیمات ثبت‌شده در session ۸ (۲۰۲۶-۰۷-۰۷): پدینگ عمودی سایدبار
@@ -402,7 +405,7 @@ Phase 2 کامل است. موارد زیر برای فازهای بعدی:
 
 **فاز A (موتور زمان و سنجش):**
 - پوشه‌ی جدید `shared/` (ESM، مستقل از فریمورک) = منبع یگانه‌ی حقیقت:
-  - `shared/log.js` — سازنده‌ها + پارسر لاگ (`parseLogLine`, `findLogSectionRange`, `parseLogFromBody`). `server/lib/log.js` فقط re-export می‌کند؛ `client/src/lib/format.js` با alias `@shared` import می‌کند. **دیگر پارسر را در دو جا ننویس** (قرارداد ۹ حالا ساختاری تضمین شده).
+  - `shared/log.js` — سازنده‌ها + پارسر لاگ (`parseLogLine`, `splitLogLines`, `findLogSectionRange`, `parseLogFromBody`). `server/lib/log.js` فقط re-export می‌کند؛ `client/src/lib/format.js` با alias `@shared` import می‌کند. **دیگر پارسر را در دو جا ننویس** (قرارداد ۹ حالا ساختاری تضمین شده).
   - `shared/duration.js` — موتور جلسه/مدت تمرکز: `computeSessions` (sort زمانی + `countOpen`)، `totalFocusMs`, `attributeMsByDay`, `openSessionSince`, `formatClock`, `formatDurationMs`.
   - `shared/focus.js` — `MAX_CURRENT_FOCUS = 4` + پیام فارسی سقف تمرکز.
   - `shared/__tests__/` — تست با `node --test`. روت `package.json` اکنون `type: module` و اسکریپت `test`.
@@ -411,7 +414,7 @@ Phase 2 کامل است. موارد زیر برای فازهای بعدی:
 - Vite: alias `@shared` + `server.fs.allow: [repoRoot]`.
 
 **فاز B (مدیریت زمان):**
-- تاریخ‌ها **شمسی** با `Intl('fa-IR')`: `formatDateTime`، `formatJalali`، `formatJalaliShort`، `dueLabel`، `dueDaysDiff`، `relativePastFa`، `formatDurationFa`.
+- تاریخ‌ها **شمسی** با `Intl('fa-IR')`: `formatDateTime`، `formatJalali`، `formatJalaliShort`، `dueLabel`، `dueDaysDiff`، `relativePastFa`، `formatDurationFa` (اختیاری `{ maxUnit: 'hours' }` برای بدون‌روز — Insights توزیع پروژه/برچسب).
   - `relativePastFa(iso)` → «امروز» / «دیروز» / «N روز پیش» (تا ۳۰ روز) یا تاریخ مطلق؛ برای `created_at` روی TaskCard. خروجی را داخل `.num` نگذار.
 - `GET /api/today` → `{ current, currents[], overdue, today, upcoming }` (هر current با `since`).
 - `GET /api/current` → `{ currents[], current }`؛ هر آیتم `since` (شروع جلسه‌ی باز همان تسک).
@@ -422,7 +425,7 @@ Phase 2 کامل است. موارد زیر برای فازهای بعدی:
 - `TodayView` بازنویسی شد: hero + پومودورو + سه بخش عقب‌افتاده/امروز/۷روز.
 
 **فاز D1 (داشبورد بینش):**
-- `components/Insights/InsightsView.jsx` + `hooks/useStats.js`. نمودارهای نئومورفیک inline (track مقعر + fill گرادیانت، بدون کتابخانه‌ی chart طبق اسکیل). `DistributionBars` از `--gradient-orange` (زرد-نارنجی پالت) استفاده می‌کند؛ توکن در `neu-tokens.css`.
+- `components/Insights/InsightsView.jsx` + `hooks/useStats.js`. نمودارهای نئومورفیک inline (track مقعر + fill گرادیانت، بدون کتابخانه‌ی chart طبق اسکیل). `DistributionBars` از `--gradient-orange` (زرد-نارنجی پالت) استفاده می‌کند؛ توکن در `neu-tokens.css`. مدت‌زمان ردیف‌های توزیع پروژه/برچسب: `formatDurationFa(..., { maxUnit: 'hours' })` (بدون تبدیل به روز).
 - **KPI بالای صفحه (۶ کارت):** تسک انجام‌شده، ثبت کار، در جریان، روزهای پیاپی، کل تسک‌ها، بک‌لاگ — از `GET /api/stats` (`doneCount`, `workEntryCount`, `activeCount`, `streakDays`, `totalTaskCount`, `backlogCount`). streak = روزهای متوالی با فعالیت (کار/انجام/تمرکز).
 - nav جدید «بینش» در `Sidebar`؛ `App.jsx` بر اساس enum `view` رندر می‌کند (`today`/`insights`/`projects`؛ `board` رزرو فاز C).
 - آیکون‌های جدید در `Icon.jsx` (clock, chartLine, tags, fire, …).
@@ -439,8 +442,8 @@ Phase 2 کامل است. موارد زیر برای فازهای بعدی:
 - **KPI روزهای پیاپی در Insights:** کامپوننت `Kpi` پراپ `numeric` گرفت (پیش‌فرض `true`) و برای `روزهای پیاپی` مقدار `numeric={false}` تنظیم شد تا عبارت «۲ روز» با ترتیب درست RTL نمایش داده شود.
 - **Bidi تاریخ شمسی در تاریخچه (2026-07-10):** `.num` از `formatDateTime` در `EventCard` / `LogEventModal` حذف شد تا روز در ابتدای RTL بماند (#18).
 - **بج «آخرین» (2026-07-10):** timeline با sort نزولی timestamp به‌صورت newest-first؛ `isLatest={i === 0}` (#20، بعداً به‌جای `reverse` خام).
-- **کارت تاریخچه (2026-07-10):** خلاصه بدون URL؛ متا نسبی؛ مودال جزئیات + ویرایش؛ عنوان `work:` non-greedy (#26).
-- **زمان تمرکز روزانه خالی (#21, 2026-07-10):** `DailyBars`/`HourHistogram` با stretch + fill مطلق؛ `computeSessions` sort زمانی؛ آمار فقط open session برای `is_current`؛ `appendToLog` در انتهای `## Log`؛ `skip_log` هم `focus: stopped | ""` می‌نویسد. UX روزانه: برچسب max مدت در سمت چپ؛ hover = تاریخ + مدت + تا ۵ تسک/پروژه (`perDay[].contributors`). UX ساعات پربازده: برچسب هر ساعت ۰–۲۳ زیر ستون (`dir=ltr` برای محور زمان)؛ hover مشترک `ChartTooltip` با ساعت + مدت.
+- **کارت تاریخچه (2026-07-10):** خلاصه بدون URL؛ متا نسبی؛ مودال جزئیات + ویرایش؛ عنوان `work:` non-greedy (#26). بازیابی `work:` شکسته از newline در Textarea (#29).
+- **زمان تمرکز روزانه خالی (#21, 2026-07-10):** `DailyBars`/`HourHistogram` با stretch + fill مطلق؛ `computeSessions` sort زمانی؛ آمار فقط open session برای `is_current`؛ `appendToLog` در انتهای `## Log`؛ `skip_log` هم `focus: stopped | ""` می‌نویسد. UX روزانه: برچسب‌های محور (max چپ، ۰ راست) در یک ردیف بالای نمودار (2026-07-10، قبلاً ستون کنار نمودار بود)؛ hover = تاریخ + مدت + تا ۵ تسک/پروژه (`perDay[].contributors`). **محور روز = ماه شمسی جاری (2026-07-10):** `DailyBars` به‌جای بازهٔ خام، برای هر روزِ ماه شمسی جاری یک ستون می‌سازد (`currentJalaliMonthDays()` در `client/src/lib/format.js` با `Intl` تقویم persian؛ خروجی: `{date: کلید میلادی YYYY-MM-DD, day: شمارهٔ روز شمسی, isToday, isFuture}`) و با `Map` روی `perDay` (کلید میلادی سرور) join می‌کند — ذخیره/API میلادی می‌ماند. شمارهٔ روز شمسی زیر هر ستون (امروز پررنگ آبی)؛ روزهای آینده و روزهای خارج از بازهٔ انتخابی (`outOfRange`، مثلاً حالت ۷روزه) با `opacity-40` کم‌رنگ. UX ساعات پربازده: برچسب هر ساعت ۰–۲۳ زیر ستون (`dir=ltr` برای محور زمان)؛ hover مشترک `ChartTooltip` با ساعت + مدت.
 - **Multi-focus (2026-07-10):** تا ۴ تسک همزمان `is_current`؛ `PUT` با `path` additive؛ سقف → 400 فارسی؛ clear با `{ clear:true, path }`؛ بنر/Today لیست چندتایی؛ هر تسک جلسهٔ خودش را در Log نگه می‌دارد.
 - **تاریخچه:** حذف «ویرایش دستی»؛ آیکون مداد + `EditLogEntryModal`؛ helpers در `shared/log.js` (`replaceLogLineAt`, `clearLogSectionContent`)؛ رفع stale UI با `setLogDraft(null)` بعد از clear focus.
 - **Jalali due_date:** vendor در `client/public/vendor/persian-datepicker/` + `JalaliDatePicker.jsx`.
@@ -469,4 +472,5 @@ Phase 2 کامل است. موارد زیر برای فازهای بعدی:
 - **`TreeNode` indent:** از `depth × 32 + 16` به `depth × 24 + 12`.
 - **`ProjectTree` wrapper:** از `px-2 py-1` به `px-1.5 py-0.5`؛ هدر دکمه‌ها `mb-2 px-1` → `mb-1.5 px-0.5`.
 - **`.tree-status-badge`:** badge وضعیت در ردیف درخت — پدینگ/فونت کوچک‌تر از badge سراسری برای هماهنگی با ردیف فشرده‌تر؛ با container query روی `.tree-row` در عرض ≤۲۸۰px فقط نقطه رنگی (متن در `.badge-label` مخفی؛ tooltip از `title`).
+- **`TreeNode` title tooltip:** دکمهٔ عنوان ردیف (غیر از حالت rename) `title={label}` دارد تا نام کامل فولدر/تسک با hover دیده شود وقتی `truncate` متن را می‌برد.
 - **`.side-nav-item`:** بدون تغییر (خارج از محدودهٔ درخواست کاربر).

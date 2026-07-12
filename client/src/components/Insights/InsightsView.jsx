@@ -7,7 +7,12 @@ import { Skeleton, EmptyState } from '../ui/Feedback.jsx';
 import { Button } from '../ui/Button.jsx';
 import { Modal } from '../ui/Modal.jsx';
 import { Icon } from '../ui/Icon.jsx';
-import { toFa, formatJalaliShort, formatDurationFa } from '../../lib/format.js';
+import {
+  toFa,
+  formatJalaliShort,
+  formatDurationFa,
+  currentJalaliMonthDays,
+} from '../../lib/format.js';
 
 const RANGES = [
   { days: 7, label: '۷ روز' },
@@ -294,29 +299,55 @@ function ChartTooltip({ children }) {
 }
 
 function DailyBars({ perDay }) {
-  const max = Math.max(1, ...perDay.map((d) => d.focusMs));
-  const data = perDay.length > 31 ? perDay.slice(-31) : perDay;
+  // One column per day of the *current Jalali month*; data stays keyed by
+  // Gregorian YYYY-MM-DD (currentJalaliMonthDays maps between the two).
+  const monthDays = currentJalaliMonthDays();
+  const byDate = new Map(perDay.map((d) => [d.date, d]));
+  // Days of the month before the fetched range (e.g. 7-day view) have no data.
+  const rangeStartKey = perDay[0]?.date;
+  const data = monthDays.map((m) => {
+    const entry = byDate.get(m.date);
+    return {
+      ...m,
+      focusMs: entry?.focusMs || 0,
+      contributors: entry?.contributors || [],
+      outOfRange: rangeStartKey ? m.date < rangeStartKey : false,
+    };
+  });
+  const max = Math.max(1, ...data.map((d) => d.focusMs));
   const hasAny = data.some((d) => d.focusMs > 0);
   if (!hasAny) {
     return (
       <p className="py-6 text-center text-body-sm text-[var(--text-faint)]">
-        در این بازه زمان تمرکزی ثبت نشده.
+        در این ماه زمان تمرکزی ثبت نشده.
       </p>
     );
   }
   return (
-    <div className="flex items-stretch gap-2 overflow-visible pt-14">
-      {/* In RTL flex, first child sits on the right; max label is second → visual left */}
-      <div className="flex h-[180px] min-w-0 flex-1 items-stretch gap-1 overflow-visible">
+    <div className="overflow-visible pt-14">
+      {/* In RTL flex, first child sits on the right → 0 right, max visual left */}
+      <div
+        className="mb-2 flex items-center justify-between gap-2"
+        aria-hidden="true"
+      >
+        <span className="text-caption text-[var(--text-faint)]">{toFa(0)}</span>
+        <span className="text-caption leading-tight text-[var(--text-muted)]">
+          {formatDurationFa(max)}
+        </span>
+      </div>
+      {/* RTL flex: day 1 of the Jalali month sits on the right */}
+      <div className="flex min-w-0 items-stretch gap-1 overflow-visible">
         {data.map((d) => {
           const pct = d.focusMs > 0 ? Math.max((d.focusMs / max) * 100, 4) : 0;
           const contributors = d.contributors || [];
           return (
             <div
               key={d.date}
-              className="group relative flex min-w-0 flex-1 flex-col overflow-visible"
+              className={`group relative flex min-w-0 flex-1 flex-col overflow-visible ${
+                d.isFuture || d.outOfRange ? 'opacity-40' : ''
+              }`}
             >
-              <div className="neu-concave relative min-h-0 w-full flex-1 overflow-hidden rounded-md">
+              <div className="neu-concave relative h-[180px] min-h-0 w-full overflow-hidden rounded-md">
                 <div
                   className="absolute inset-x-0 bottom-0 rounded-md transition-all"
                   style={{
@@ -325,6 +356,16 @@ function DailyBars({ perDay }) {
                   }}
                 />
               </div>
+              <span
+                className={`num mt-1 block text-center text-[9px] leading-none ${
+                  d.isToday
+                    ? 'font-bold text-[var(--accent-blue)]'
+                    : 'text-[var(--text-faint)]'
+                }`}
+                aria-hidden="true"
+              >
+                {toFa(d.day)}
+              </span>
               {d.focusMs > 0 && (
                 <ChartTooltip>
                   <p className="text-caption text-[var(--accent-navy)]">{formatJalaliShort(d.date)}</p>
@@ -354,15 +395,6 @@ function DailyBars({ perDay }) {
           );
         })}
       </div>
-      <div
-        className="flex w-[4.5rem] shrink-0 flex-col justify-between py-0.5 text-left"
-        aria-hidden="true"
-      >
-        <span className="text-caption leading-tight text-[var(--text-muted)]">
-          {formatDurationFa(max)}
-        </span>
-        <span className="text-caption text-[var(--text-faint)]">{toFa(0)}</span>
-      </div>
     </div>
   );
 }
@@ -384,7 +416,9 @@ function DistributionBars({ items, keyName, total, onReset }) {
               <span className="min-w-0 truncate text-[var(--accent-navy)]">{label}</span>
               <div className="flex shrink-0 items-center gap-1">
                 <span className="text-end text-[var(--text-muted)]">
-                  <span className="text-[var(--accent-navy)]">{formatDurationFa(item.focusMs)}</span>
+                  <span className="text-[var(--accent-navy)]">
+                    {formatDurationFa(item.focusMs, { maxUnit: 'hours' })}
+                  </span>
                   <span className="text-[var(--text-faint)]"> ({toFa(share)}٪ از کل)</span>
                 </span>
                 {onReset && (

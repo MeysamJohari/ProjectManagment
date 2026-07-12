@@ -133,6 +133,14 @@ timestamp: 2026-07-04T00:00:00+04:00
 
 **Status:** active
 
+## 2026-07-10 — Single-line log fields (no raw newlines)
+
+**Context:** Work entries from a multiline Textarea could embed `\n` inside `work: "…" | "…"`, so `split('\n')` left an unclosed quote and the timeline showed raw `work:…` as `unknown` (no title/edit).
+
+**Decision:** Sanitize log text fields to one physical line (`sanitizeLogField`). Parse via `splitLogLines` (rejoin continuations) with a fallback for unclosed description quotes. Keep the quoted `work:` format unchanged.
+
+**Status:** active
+
 ## 2026-07-10 — TaskCard created date relative
 
 **Context:** TaskCard showed absolute Jalali `created_at`; users wanted relative labels and confirmation the value was not mtime/`updated_at`.
@@ -174,6 +182,16 @@ timestamp: 2026-07-04T00:00:00+04:00
 **Alternatives:** Keep forced switch + stop_note; soft “offer to stop one” on 5th. Rejected — user preferred a clear hard cap and additive multi-focus.
 
 **Consequences:** PauseNoteModal switch flow is no longer the default start-work path. Agents must pass `path` when clearing under multi-focus. Open-session stats already keyed by per-task `is_current` remain correct.
+
+**Status:** active
+
+## 2026-07-10 — Daily focus chart aligned to Jalali month, storage stays Gregorian
+
+**Context:** «زمان تمرکز روزانه» rendered one bar per day of the raw fetched range (last N days), so columns did not line up with the Persian calendar the user thinks in.
+
+**Decision:** `DailyBars` builds one column per day of the **current Jalali month** via `currentJalaliMonthDays()` (`client/src/lib/format.js`, `Intl` persian calendar with latin digits). Each entry carries the Gregorian `YYYY-MM-DD` key plus the Jalali day number, and is joined against server `perDay` — **storage, API, and `dayKey` remain Gregorian**. Jalali day numbers label each column (today highlighted); future days and days outside the fetched range are dimmed (`opacity-40`). Axis labels (max / ۰) sit in a row above the chart.
+
+**Alternatives:** Convert stored keys to Jalali. Rejected — Gregorian keys are the cross-file contract (`shared/duration.js` `dayKey`, stats API).
 
 **Status:** active
 

@@ -8,9 +8,10 @@ import {
   noteLine,
   workEntryLine,
   replaceLogLineAt,
+  splitLogLines,
 } from '@shared/log.js';
 
-export { parseLogLine, parseLogFromBody, replaceLogLineAt };
+export { parseLogLine, parseLogFromBody, replaceLogLineAt, splitLogLines };
 
 const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
 
@@ -46,6 +47,54 @@ export function formatJalaliShort(iso) {
   const d = toDate(iso);
   if (!d) return iso;
   return jShort.format(d);
+}
+
+// Latin-digit numeric parts in the Persian calendar (for math, not display).
+const jNumParts = new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', {
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+});
+
+function jalaliParts(date) {
+  const out = {};
+  for (const p of jNumParts.formatToParts(date)) {
+    if (p.type === 'year' || p.type === 'month' || p.type === 'day') out[p.type] = Number(p.value);
+  }
+  return out;
+}
+
+function localDayKey(d) {
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+/**
+ * Days of the current Jalali month, each mapped to its Gregorian local date key.
+ * Lets calendar-aligned charts join against data stored with Gregorian dates.
+ * @returns {Array<{ date: string, day: number, isToday: boolean, isFuture: boolean }>}
+ *   `date` is Gregorian `YYYY-MM-DD`, `day` is the Jalali day of month (1-based).
+ */
+export function currentJalaliMonthDays(now = new Date()) {
+  const today = startOfLocalDay(now);
+  const { month, day } = jalaliParts(today);
+  const start = new Date(today);
+  start.setDate(start.getDate() - (day - 1));
+  const days = [];
+  for (let i = 0; i < 31; i += 1) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    if (jalaliParts(d).month !== month) break;
+    days.push({
+      date: localDayKey(d),
+      day: i + 1,
+      isToday: d.getTime() === today.getTime(),
+      isFuture: d.getTime() > today.getTime(),
+    });
+  }
+  return days;
 }
 
 /** Parse an ISO datetime or a plain YYYY-MM-DD (as local date). */
@@ -111,18 +160,29 @@ function faCount(n, singular, plural) {
   return `${toFa(n)} ${plural}`;
 }
 
-/** Persian, human-readable duration from milliseconds. */
-export function formatDurationFa(ms) {
+/** Persian, human-readable duration from milliseconds.
+ * @param {number} ms
+ * @param {{ maxUnit?: 'days' | 'hours' }} [opts] — `hours` keeps total as hours+minutes (no day conversion).
+ */
+export function formatDurationFa(ms, { maxUnit = 'days' } = {}) {
   if (!ms || ms < 0) return '۰';
   const totalMin = Math.floor(ms / 60000);
   if (totalMin < 1) return 'کمتر از یک دقیقه';
 
-  const days = Math.floor(totalMin / (60 * 24));
-  const hours = Math.floor((totalMin % (60 * 24)) / 60);
-  const minutes = totalMin % 60;
-
+  let hours;
+  let minutes;
   const parts = [];
-  if (days > 0) parts.push(faCount(days, 'روز', 'روز'));
+
+  if (maxUnit === 'hours') {
+    hours = Math.floor(totalMin / 60);
+    minutes = totalMin % 60;
+  } else {
+    const days = Math.floor(totalMin / (60 * 24));
+    hours = Math.floor((totalMin % (60 * 24)) / 60);
+    minutes = totalMin % 60;
+    if (days > 0) parts.push(faCount(days, 'روز', 'روز'));
+  }
+
   if (hours > 0) parts.push(faCount(hours, 'ساعت', 'ساعت'));
   if (minutes > 0) parts.push(faCount(minutes, 'دقیقه', 'دقیقه'));
 

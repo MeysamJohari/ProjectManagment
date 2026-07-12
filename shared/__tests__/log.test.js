@@ -46,6 +46,42 @@ test('parseLogLine: work title stays non-greedy when link present', () => {
   assert.equal(ev.link, 'https://github.com/headroomlabs-ai/headroom');
 });
 
+test('workEntryLine: newlines in description collapse to one physical line', () => {
+  const line = workEntryLine({
+    title: 'تغییرات ساختاری',
+    description: 'لیدهایی که جنریت میشد\nکیفیت نداشت',
+  });
+  assert.equal(line.includes('\n'), false);
+  const ev = parseLogLine(`- 2026-07-10T12:00:00Z | ${line}`);
+  assert.equal(ev.kind, 'work');
+  assert.equal(ev.title, 'تغییرات ساختاری');
+  assert.equal(ev.description, 'لیدهایی که جنریت میشد کیفیت نداشت');
+});
+
+test('parseLogLine: recovers work entry with unclosed description quote', () => {
+  const raw =
+    '- 2026-07-10T12:00:00Z | work: "تغییرات ساختاری" | "لیدهایی که جنریت میشد کیفیت نداشت';
+  const ev = parseLogLine(raw);
+  assert.equal(ev.kind, 'work');
+  assert.equal(ev.title, 'تغییرات ساختاری');
+  assert.equal(ev.description, 'لیدهایی که جنریت میشد کیفیت نداشت');
+});
+
+test('parseLogFromBody: rejoins wrapped work description across physical lines', () => {
+  const body = [
+    '## Log',
+    '- 2026-07-10T12:00:00Z | work: "تغییرات ساختاری" | "لیدهایی که جنریت میشد',
+    'کیفیت نداشت و مثلا ایمیل یا هیچ راه تماسی نبود"',
+    '- 2026-07-10T11:00:00Z | focus: started',
+  ].join('\n');
+  const parsed = parseLogFromBody(body);
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0].kind, 'work');
+  assert.equal(parsed[0].title, 'تغییرات ساختاری');
+  assert.match(parsed[0].description, /کیفیت نداشت/);
+  assert.equal(parsed[1].kind, 'focus');
+});
+
 test('parseLogLine: quotes in notes are sanitised, not broken', () => {
   const line = focusStopLine('he said "hi"');
   const ev = parseLogLine(`- 2026-06-21T12:15:00Z | ${line}`);

@@ -16,6 +16,7 @@ Detailed bug reports, root causes, fixes, and lessons live in `../../KNOWN_ISSUE
 # Durable Rules
 
 - Flex children that must not shrink need `shrink-0`; buttons that must remain one-line also need `whitespace-nowrap`.
+- Any UI text with `truncate` needs a full-text `title` (or equivalent tooltip) — ProjectTree row labels included (KNOWN_ISSUES #30).
 - Recursive tree node initial state should not default to open unless the node is special, like `_inbox`.
 - Every creatable entity needs a top-level creation path.
 - Magic strings like `_inbox` must be constants.
@@ -38,6 +39,7 @@ Detailed bug reports, root causes, fixes, and lessons live in `../../KNOWN_ISSUE
 - `writeItem` must not overwrite an existing `created_at` (see KNOWN_ISSUES #22).
 - `LogTimeline` displays newest-first (sort by timestamp desc); the «آخرین» badge is `i === 0`, not `length - 1`. Keep `ev.index` as the file-order index for edits (see KNOWN_ISSUES #20).
 - In `work:` log lines, **both** quoted title and description groups must be non-greedy (`.*?`); a greedy title steals `" | "desc` when a link is present (see KNOWN_ISSUES #11, #26).
+- Textarea → log line: always collapse newlines before write (`sanitizeLogField`); parse with `splitLogLines` so old wrapped entries still become `work` cards, not raw `unknown` (see KNOWN_ISSUES #29).
 - Status from/to rows: prefer page RTL with `arrowLeft` so the arrow points at destination (`ev.to`); timeline dots use `statusBadge(ev.to)`. Do not mix `dir="ltr"` with `arrowLeft` (see KNOWN_ISSUES #27).
 - Timeline cards: never render full URLs in the narrow card — icon only; full link in the detail modal. Use `min-w-0` + `overflow: hidden` + `break-words` on card text (see KNOWN_ISSUES #26).
 - Insights bar charts: do not use row `items-end` with percentage-height fills — stretch the track and pin the fill with `absolute; bottom: 0` (see KNOWN_ISSUES #21).

@@ -43,7 +43,7 @@ Legacy PM UI Kit (`pm-ui-kit.md`) is superseded for visual design.
 - Light + dark themes via `[data-theme="light|dark"]` on `<html>`; persisted in `localStorage` key `pm-theme`.
 
 - Accent palette: navy `#2d3648` + muted pastels (green/blue/orange/red/purple).
-- Gradients: `--gradient-blue` (primary CTA / daily bars); `--gradient-orange` (Insights `DistributionBars` fills — yellow-orange from `--accent-orange`).
+- Gradients: `--gradient-blue` (primary CTA / daily bars); `--gradient-orange` (Insights `DistributionBars` fills — yellow-orange from `--accent-orange`). Distribution bar durations use `formatDurationFa(ms, { maxUnit: 'hours' })` (hours+minutes only, never days).
 - Insights charts: shared `ChartTooltip` (neu-convex, RTL); daily focus has Y-max on visual left; hour histogram labels every hour 0–23 under bars (`dir=ltr` axis).
 
 - Fonts: **Vazirmatn** (UI) + **JetBrains Mono** (`.num` for dates/digits). Base scale: `--font-scale: 1.2` on `:root`.
@@ -52,7 +52,7 @@ Legacy PM UI Kit (`pm-ui-kit.md`) is superseded for visual design.
 
 - Sidebar on the right; desktop width **21vw**; mobile drawer **80vw**.
 
-- Detail panel: metadata column on the right; history timeline in sticky left aside (~360px); pencil icon on editable history cards.
+- Detail panel: metadata column on the right; history timeline in sticky left aside (~360px open / ~52px collapsed rail); opens horizontally left→right. Pencil icon on editable history cards. Preference in `localStorage` `pm-history-open`.
 
 - Tasks catalog (nav «تسک‌ها»): grid (~3/row) or list; layout key `pm-tasks-layout`. Header: status filter chips (`همه` + `STATUS_OPTIONS`) + optional tag `Select` when tags exist (client-side on `status` / `tags`). Card shows root project, title, status/priority/due (semantic `soft-*` badges), relative created label (`ایجاد: امروز` / `دیروز` / `N روز پیش` via `relativePastFa` on frontmatter `created_at`; absolute Jalali in `title`), start-work; tags as colored chips at card bottom (`TAG_BADGE_COLORS`).
 - Timeline status-change chips: keep page RTL (no `dir="ltr"`). DOM order `from` then `arrowLeft` then `to` → visual destination on the left (arrow points to it). Dot uses `statusBadge(ev.to)` so it matches the destination badge (#27).
@@ -61,6 +61,7 @@ Legacy PM UI Kit (`pm-ui-kit.md`) is superseded for visual design.
 
 - Project tree folder icons by depth: root orange, mid purple, nested green (`tree-folder-icon--root|parent|child`).
 - Project tree status badges (`.tree-status-badge`): full text when the row is wide; at `@container tree-row (max-width: 280px)` collapse to colored-dot-only so the task title keeps priority (`title` / `aria-label` retain the full status label). Task cards elsewhere keep full-text badges.
+- Project tree row titles: truncated labels (`truncate`) expose the full name via native `title` on the row title button (`TreeNode`) so hover reveals the name when the sidebar is narrow or nesting is deep.
 
 - Toasts top-left; timeline spine on the right.
 
@@ -78,6 +79,7 @@ Legacy PM UI Kit (`pm-ui-kit.md`) is superseded for visual design.
 - `Kpi` values use `.num` only when `numeric=true`; mixed Persian label+number values (e.g., `۲ روز`) must set `numeric={false}`.
 - Jalali datetimes from `formatDateTime` (day + month name + time) must not use `.num`; keep RTL so the day stays first visually.
 - `LogTimeline` is newest-first; badge «آخرین» marks the top card (`isLatest` when display index is `0`).
+- `LogTimeline` collapses horizontally on desktop (`lg`): narrow left rail ↔ 360px panel (`transition-[width]`). Collapsed rail uses vertical label + `chevronRight`; open header uses `chevronLeft`. Default closed; persist `pm-history-open`. Mobile keeps a compact horizontal toggle.
 - `LogTimeline` list wrapper uses `py-3` so first/last neu card shadows are not clipped by the side-panel `overflow-y-auto` scroller.
 - Timeline cards show title + clamped body + `relativePastFa` meta only; optional link is an icon on the card (full URL in detail modal). Cards use `min-width: 0` / `overflow: hidden` / `break-words` so long URLs never spill.
 - Detail modal for a history event: full content, absolute Jalali datetime, link chip, and «ویرایش» when the event is editable (`work` / `note` / `focus:stopped`).

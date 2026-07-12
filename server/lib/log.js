@@ -13,4 +13,6 @@ export {
   rebuildLogRawLine,
   replaceLogLineAt,
   clearLogSectionContent,
+  splitLogLines,
+  isLogEntryStart,
 } from '../../shared/log.js';

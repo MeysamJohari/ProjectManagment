@@ -71,6 +71,7 @@ export function TreeNode({
     selectedPath && (selectedPath === node.path || selectedPath.startsWith(`${node.path}/`));
   const isExpanded = expandedTreePaths.includes(node.path);
   const effectivelyOpen = isExpanded || containsSelected;
+  const label = nodeLabel(node);
   const padInline = { paddingInlineStart: `${depth * 24 + 12}px` };
   const draggable = !isInbox;
 
@@ -210,7 +211,12 @@ export function TreeNode({
           <span className="w-7 shrink-0" />
         )}
 
-        <button type="button" onClick={handleRowClick} className="flex min-w-0 flex-1 items-center gap-1.5 text-right">
+        <button
+          type="button"
+          onClick={handleRowClick}
+          className="flex min-w-0 flex-1 items-center gap-1.5 text-right"
+          title={editing ? undefined : label}
+        >
           {node.type === 'inbox' ? (
             <Icon name="inbox" size={18} className="shrink-0 text-[var(--accent-blue)]" />
           ) : node.type === 'project' ? (
@@ -234,7 +240,7 @@ export function TreeNode({
               />
             </div>
           ) : (
-            <span className="truncate">{nodeLabel(node)}</span>
+            <span className="truncate">{label}</span>
           )}
 
           {node.meta?.is_current && (

@@ -16,7 +16,7 @@ import { Icon } from '../ui/Icon.jsx';
 import { FrontmatterEditor } from './FrontmatterEditor.jsx';
 import { ChecklistEditor } from './ChecklistEditor.jsx';
 import { CurrentFocusToggle } from './CurrentFocusToggle.jsx';
-import { LogTimeline } from './LogTimeline.jsx';
+import { LogTimeline, readHistoryOpen, writeHistoryOpen } from './LogTimeline.jsx';
 
 export function DetailPanel({ path }) {
   const { item, loading, error, reload, save, remove } = useItem(path);
@@ -29,6 +29,15 @@ export function DetailPanel({ path }) {
   const [checklistItems, setChecklistItems] = useState(null);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(readHistoryOpen);
+
+  const toggleHistory = useCallback(() => {
+    setHistoryOpen((prev) => {
+      const next = !prev;
+      writeHistoryOpen(next);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     setFmDraft(null);
@@ -246,12 +255,21 @@ export function DetailPanel({ path }) {
           </div>
 
           <aside
-            className="neu-concave m-4 flex w-auto shrink-0 flex-col lg:sticky lg:top-5 lg:m-4 lg:w-[360px] lg:max-h-[calc(100vh-9rem)] lg:self-start"
+            className={`neu-concave m-4 flex w-full shrink-0 flex-col overflow-hidden transition-[width] duration-200 ease-out lg:sticky lg:top-5 lg:m-4 lg:max-h-[calc(100vh-9rem)] lg:self-start ${
+              historyOpen ? 'lg:w-[360px]' : 'lg:w-[52px]'
+            }`}
             aria-label="تاریخچه تسک"
+            aria-expanded={historyOpen}
           >
-            <div className="flex min-h-0 flex-1 flex-col p-4 lg:max-h-[inherit]">
+            <div
+              className={`flex min-h-0 flex-1 flex-col lg:max-h-[inherit] ${
+                historyOpen ? 'p-4' : 'p-2 lg:px-1.5 lg:py-3'
+              }`}
+            >
               <LogTimeline
                 variant="side"
+                open={historyOpen}
+                onToggle={toggleHistory}
                 body={item.body}
                 logRawText={resolvedLog}
                 onLogChange={handleLogChange}

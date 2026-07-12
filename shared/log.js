@@ -6,6 +6,14 @@
 
 // ── Line builders ─────────────────────────────────────────────────────────
 
+/** Collapse newlines/whitespace and neutralize `"` so one log entry stays one physical line. */
+function sanitizeLogField(value) {
+  return String(value ?? '')
+    .replace(/"/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function statusChangeLine(from, to) {
   return `status: ${from} → ${to}`;
 }
@@ -16,26 +24,49 @@ export function focusStartLine() {
 
 export function focusStopLine(note) {
   // Wrap the note in quotes so the timeline parser can split on the leading quote.
-  const safe = String(note ?? '').replace(/"/g, "'");
-  return `focus: stopped | "${safe}"`;
+  return `focus: stopped | "${sanitizeLogField(note)}"`;
 }
 
 export function noteLine(text) {
-  const safe = String(text ?? '').replace(/"/g, "'");
-  return `note: "${safe}"`;
+  return `note: "${sanitizeLogField(text)}"`;
 }
 
 /** Structured manual work entry: title + description + optional link. */
 export function workEntryLine({ title, description = '', link }) {
-  const safe = (s) => String(s ?? '').replace(/"/g, "'");
-  let line = `work: "${safe(title)}" | "${safe(description)}"`;
-  if (link) line += ` | link:"${safe(link)}"`;
+  let line = `work: "${sanitizeLogField(title)}" | "${sanitizeLogField(description)}"`;
+  if (link) line += ` | link:"${sanitizeLogField(link)}"`;
   return line;
 }
 
 function parseWorkExtras(rest) {
   const linkMatch = rest.match(/\|\s*link:"(.*)"/);
   return linkMatch ? { link: linkMatch[1] } : {};
+}
+
+/**
+ * True when a physical line starts a new log entry (`- ISO | ...`).
+ * Continuation fragments (e.g. after a newline inside a quoted field) return false.
+ */
+export function isLogEntryStart(line) {
+  const t = String(line ?? '').replace(/^[-•]\s*/, '').trim();
+  return /^\d{4}-\d{2}-\d{2}T/.test(t);
+}
+
+/**
+ * Split log section text into logical entries.
+ * Rejoins wrapped lines so a multiline `work:` / `note:` still parses as one event.
+ */
+export function splitLogLines(raw) {
+  const logical = [];
+  for (const line of String(raw ?? '').split('\n')) {
+    if (!line.trim()) continue;
+    if (logical.length > 0 && !isLogEntryStart(line)) {
+      logical[logical.length - 1] += ` ${line.trim()}`;
+      continue;
+    }
+    logical.push(line);
+  }
+  return logical;
 }
 
 // ── Parser ─────────────────────────────────────────────────────────────────
@@ -84,6 +115,25 @@ export function parseLogLine(rawLine) {
       ...parseWorkExtras(m[3] || ''),
     };
   }
+  // Recover truncated / unclosed description (newline split before the closing quote).
+  if ((m = rest.match(/^work:\s*"(.*?)"\s*\|\s*"(.*)$/))) {
+    let description = m[2];
+    let extras = '';
+    const linkAt = description.search(/\|\s*link:"/);
+    if (linkAt !== -1) {
+      extras = description.slice(linkAt);
+      description = description.slice(0, linkAt).replace(/"\s*$/, '').trimEnd();
+    } else {
+      description = description.replace(/"\s*$/, '');
+    }
+    return {
+      timestamp,
+      kind: 'work',
+      title: m[1],
+      description,
+      ...parseWorkExtras(extras),
+    };
+  }
   // Fallback: keep the raw text so nothing is lost.
   return { timestamp, kind: 'unknown', text: rest };
 }
@@ -115,7 +165,7 @@ export function parseLogFromBody(body) {
   const range = findLogSectionRange(body);
   if (!range) return [];
   const raw = body.slice(range.contentStart, range.end);
-  return raw.split('\n').map(parseLogLine).filter(Boolean);
+  return splitLogLines(raw).map(parseLogLine).filter(Boolean);
 }
 
 /**
@@ -134,21 +184,15 @@ export function rebuildLogRawLine(rawLine, payloadRest) {
 }
 
 /**
- * Replace line at `index` among non-empty log lines in `logRawText`.
+ * Replace line at `index` among logical log lines in `logRawText`.
  * `payloadRest` is the part after `timestamp | ` (e.g. from workEntryLine()).
+ * Uses `splitLogLines` so wrapped/continued entries share one index with the parser.
  */
 export function replaceLogLineAt(logRawText, index, payloadRest) {
-  const lines = String(logRawText ?? '').split('\n');
-  let seen = -1;
-  for (let i = 0; i < lines.length; i += 1) {
-    if (!lines[i].trim()) continue;
-    seen += 1;
-    if (seen === index) {
-      lines[i] = rebuildLogRawLine(lines[i], payloadRest);
-      return lines.join('\n');
-    }
-  }
-  return logRawText;
+  const lines = splitLogLines(logRawText);
+  if (index < 0 || index >= lines.length) return logRawText;
+  lines[index] = rebuildLogRawLine(lines[index], payloadRest);
+  return lines.join('\n');
 }
 
 /** Clear Log section content but keep the `## Log` heading (and surrounding body). */

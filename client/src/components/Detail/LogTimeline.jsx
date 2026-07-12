@@ -9,6 +9,7 @@ import {
   buildBodyWithLog,
   stripLogFromBody,
   replaceLogLineAt,
+  splitLogLines,
 } from '../../lib/format.js';
 import { focusStopLine, noteLine } from '@shared/log.js';
 import { STATUS, statusBadge } from '../../lib/constants.js';
@@ -18,6 +19,24 @@ import { Icon } from '../ui/Icon.jsx';
 import { LogEventModal } from './LogEventModal.jsx';
 import { AddLogEntryModal } from './AddLogEntryModal.jsx';
 import { EditLogEntryModal } from './EditLogEntryModal.jsx';
+
+const HISTORY_OPEN_KEY = 'pm-history-open';
+
+export function readHistoryOpen() {
+  try {
+    return localStorage.getItem(HISTORY_OPEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function writeHistoryOpen(open) {
+  try {
+    localStorage.setItem(HISTORY_OPEN_KEY, open ? '1' : '0');
+  } catch {
+    /* ignore quota / private mode */
+  }
+}
 
 function canEditEvent(ev) {
   if (!ev) return false;
@@ -33,18 +52,40 @@ function timelineDotClass(ev) {
   return 'timeline-dot';
 }
 
-export function LogTimeline({ body, logRawText, onLogChange, onAddWork, variant = 'inline' }) {
+export function LogTimeline({
+  body,
+  logRawText,
+  onLogChange,
+  onAddWork,
+  variant = 'inline',
+  open: openProp,
+  onToggle,
+}) {
   const isSide = variant === 'side';
+  const [internalOpen, setInternalOpen] = useState(readHistoryOpen);
+  const open = openProp ?? internalOpen;
   const [selected, setSelected] = useState(null);
   const [addOpen, setAddOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+
+  const toggleOpen = () => {
+    if (onToggle) {
+      onToggle();
+      return;
+    }
+    setInternalOpen((prev) => {
+      const next = !prev;
+      writeHistoryOpen(next);
+      return next;
+    });
+  };
 
   const effectiveLog = logRawText ?? extractLogRawText(body);
   const effectiveBody = buildBodyWithLog(stripLogFromBody(body), effectiveLog);
 
   const events = useMemo(() => {
     const parsed = parseLogFromBody(effectiveBody);
-    const lines = effectiveLog.split('\n').filter((l) => l.trim());
+    const lines = splitLogLines(effectiveLog);
     return parsed.map((ev, i) => ({
       ...ev,
       index: i,
@@ -93,13 +134,81 @@ export function LogTimeline({ body, logRawText, onLogChange, onAddWork, variant 
     (a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp) || b.index - a.index
   );
 
+  const modals = (
+    <>
+      <LogEventModal
+        event={selected}
+        open={!!selected}
+        onClose={() => setSelected(null)}
+        canEdit={canEditEvent(selected)}
+        onEdit={openEdit}
+      />
+      <AddLogEntryModal open={addOpen} onConfirm={handleAddEntry} onClose={() => setAddOpen(false)} />
+      <EditLogEntryModal
+        open={!!editing}
+        event={editing}
+        onConfirm={handleEditSave}
+        onClose={() => setEditing(null)}
+      />
+    </>
+  );
+
+  if (isSide && !open) {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <button
+          type="button"
+          onClick={toggleOpen}
+          aria-expanded={false}
+          aria-controls="task-history-panel"
+          title="باز کردن تاریخچه"
+          className="flex w-full items-center justify-start gap-2 rounded-lg py-1 text-right focus-ring lg:h-full lg:min-h-[14rem] lg:flex-col lg:items-center lg:justify-start lg:gap-3 lg:py-3"
+        >
+          <Icon
+            name="chevronRight"
+            size={16}
+            className="hidden shrink-0 text-[var(--text-faint)] lg:block"
+          />
+          <Icon
+            name="chevronDown"
+            size={14}
+            className="shrink-0 text-[var(--text-faint)] lg:hidden"
+          />
+          <Icon name="history" size={18} className="hidden shrink-0 text-[var(--text-muted)] lg:block" />
+          <span className="text-label text-[var(--text-muted)] lg:[writing-mode:vertical-rl]">
+            تاریخچه
+          </span>
+        </button>
+        {modals}
+      </div>
+    );
+  }
+
   return (
     <div className={isSide ? 'flex min-h-0 flex-1 flex-col' : undefined}>
-      <div className={isSide ? 'shrink-0' : 'mb-3'}>
-        <p className="text-label text-[var(--text-muted)]">تاریخچه</p>
-      </div>
+      <button
+        type="button"
+        onClick={toggleOpen}
+        aria-expanded={open}
+        aria-controls="task-history-panel"
+        title="بستن تاریخچه"
+        className={`flex w-full items-center justify-start gap-2 rounded-lg text-right focus-ring ${isSide ? 'shrink-0' : 'mb-3'}`}
+      >
+        <span className="text-label text-[var(--text-muted)]">تاریخچه</span>
+        <Icon
+          name="chevronLeft"
+          size={14}
+          className="hidden shrink-0 text-[var(--text-faint)] lg:block"
+        />
+        <Icon
+          name="chevronUp"
+          size={14}
+          className="shrink-0 text-[var(--text-faint)] lg:hidden"
+        />
+      </button>
 
       <div
+        id="task-history-panel"
         className={
           isSide
             ? 'min-h-0 flex-1 overflow-y-auto pr-1 lg:max-h-[calc(100vh-14rem)]'
@@ -159,20 +268,7 @@ export function LogTimeline({ body, logRawText, onLogChange, onAddWork, variant 
         </Button>
       </div>
 
-      <LogEventModal
-        event={selected}
-        open={!!selected}
-        onClose={() => setSelected(null)}
-        canEdit={canEditEvent(selected)}
-        onEdit={openEdit}
-      />
-      <AddLogEntryModal open={addOpen} onConfirm={handleAddEntry} onClose={() => setAddOpen(false)} />
-      <EditLogEntryModal
-        open={!!editing}
-        event={editing}
-        onConfirm={handleEditSave}
-        onClose={() => setEditing(null)}
-      />
+      {modals}
     </div>
   );
 }
