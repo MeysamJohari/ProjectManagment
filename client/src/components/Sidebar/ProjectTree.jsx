@@ -3,20 +3,13 @@ import { useTree } from '../../hooks/useTree.js';
 import { TreeNode } from './TreeNode.jsx';
 import { api } from '../../api/client.js';
 import { slugify } from '../../lib/format.js';
-import { collectAllTags, filterTreeByTag } from '../../lib/treeWalk.js';
+import { collectAllTags, filterTreeByTag, nodeLabel } from '../../lib/treeWalk.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { Button } from '../ui/Button.jsx';
 import { Skeleton } from '../ui/Feedback.jsx';
 import { Modal } from '../ui/Modal.jsx';
 import { Icon } from '../ui/Icon.jsx';
-
-const INBOX_PATH = '_inbox';
-
-function nodeLabel(node) {
-  if (!node) return '';
-  if (node.type === 'inbox') return 'صندوق ورودی';
-  return node.meta?.title || node.name;
-}
+import { INBOX_PATH } from '../../lib/constants.js';
 
 export function ProjectTree({ selectedPath, onSelect }) {
   const { tree, loading, error } = useTree();

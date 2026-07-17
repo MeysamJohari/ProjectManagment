@@ -1,6 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api, ApiError } from '../api/client.js';
 import { useAppStore } from '../store/useAppStore.js';
+import { normalizeCurrents } from '../lib/currents.js';
+
+/** Deduplicate concurrent /current fetches across all useCurrent() consumers. */
+let currentFetchPromise = null;
 
 /**
  * Tracks concurrent current-focus tasks (up to 4) and keeps the store banner in sync.
@@ -14,27 +18,32 @@ export function useCurrent() {
 
   const applyResponse = useCallback(
     (data) => {
-      const list = Array.isArray(data?.currents)
-        ? data.currents
-        : data?.current
-          ? [data.current]
-          : [];
-      setCurrents(list);
+      setCurrents(normalizeCurrents(data));
     },
     [setCurrents]
   );
 
   const refresh = useCallback(async () => {
-    try {
-      const data = await api.getCurrent();
-      applyResponse(data);
-    } catch (err) {
-      setError(err);
-    }
+    if (currentFetchPromise) return currentFetchPromise;
+    currentFetchPromise = (async () => {
+      try {
+        const data = await api.getCurrent();
+        applyResponse(data);
+        return data;
+      } catch (err) {
+        setError(err);
+        throw err;
+      } finally {
+        currentFetchPromise = null;
+      }
+    })();
+    return currentFetchPromise;
   }, [applyResponse]);
 
   useEffect(() => {
-    refresh();
+    refresh().catch(() => {
+      /* error in local state */
+    });
   }, [refresh]);
 
   const addFocus = useCallback(
@@ -58,9 +67,6 @@ export function useCurrent() {
     },
     [applyResponse, pushToast]
   );
-
-  /** @deprecated Alias for addFocus (additive multi-focus). */
-  const switchFocus = addFocus;
 
   const clearFocus = useCallback(
     async ({ path, stop_note, work, status, skip_log } = {}) => {
@@ -86,7 +92,6 @@ export function useCurrent() {
   return {
     refresh,
     addFocus,
-    switchFocus,
     clearFocus,
     switching,
     error: error instanceof ApiError ? error : null,

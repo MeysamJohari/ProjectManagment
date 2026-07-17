@@ -8,11 +8,29 @@ const HIDDEN = new Set(['.trash', 'node_modules', '.git']);
 const PROJECT_FILE = '_project.md';
 const INBOX_NAME = '_inbox';
 
-/** Recursively scan DATA_DIR and build the project tree (including _inbox). */
-export async function buildTree() {
+/** In-memory tree cache — invalidated on any mutation via invalidateTreeCache(). */
+let cachedTree = null;
+
+export function invalidateTreeCache() {
+  cachedTree = null;
+}
+
+/**
+ * Recursively scan DATA_DIR and build the project tree (including _inbox).
+ * @param {{ includeBodies?: boolean }} [opts]
+ *   When includeBodies is true, each task node also gets a `body` field (one file read).
+ *   Body trees are never cached (memory); meta-only trees are cached until invalidated.
+ */
+export async function buildTree({ includeBodies = false } = {}) {
+  if (!includeBodies && cachedTree) {
+    return { tree: cachedTree };
+  }
   const dataDir = getDataDir();
   const order = await readTreeOrder();
-  const children = await scanDir(dataDir, order, '');
+  const children = await scanDir(dataDir, order, '', includeBodies);
+  if (!includeBodies) {
+    cachedTree = children;
+  }
   return { tree: children };
 }
 
@@ -33,7 +51,7 @@ function sortFolderNodes(nodes, parentKey, order) {
   });
 }
 
-async function scanDir(dirAbs, order, parentKey) {
+async function scanDir(dirAbs, order, parentKey, includeBodies) {
   let entries;
   try {
     entries = await fs.readdir(dirAbs, { withFileTypes: true });
@@ -41,7 +59,6 @@ async function scanDir(dirAbs, order, parentKey) {
     return [];
   }
 
-  // Stable, readable sort: folders first then files, alphabetical.
   entries.sort((a, b) => {
     if (a.isDirectory() !== b.isDirectory()) return a.isDirectory() ? -1 : 1;
     return a.name.localeCompare(b.name, 'en', { numeric: true });
@@ -51,14 +68,12 @@ async function scanDir(dirAbs, order, parentKey) {
   const folderNodes = [];
   for (const entry of entries) {
     if (entry.name.startsWith('.')) {
-      // allow _inbox etc., but skip dotfiles/dotdirs (.trash, .git)
       if (HIDDEN.has(entry.name)) continue;
     }
 
     const abs = path.join(dirAbs, entry.name);
 
     if (entry.isDirectory()) {
-      // The _inbox folder is a special top-level "inbox" node.
       const isInbox = abs === path.join(getDataDir(), INBOX_NAME);
       const type = isInbox ? 'inbox' : 'project';
       const meta = isInbox ? {} : await readProjectMeta(abs);
@@ -68,7 +83,7 @@ async function scanDir(dirAbs, order, parentKey) {
         path: childKey,
         type,
         meta,
-        children: await scanDir(abs, order, childKey),
+        children: await scanDir(abs, order, childKey, includeBodies),
       };
       if (isInbox) {
         nodes.push(node);
@@ -76,14 +91,16 @@ async function scanDir(dirAbs, order, parentKey) {
         folderNodes.push(node);
       }
     } else if (entry.isFile() && entry.name.endsWith('.md') && entry.name !== PROJECT_FILE) {
-      const meta = await quickMeta(abs);
-      nodes.push({
+      const { meta, body } = await readTaskFile(abs, includeBodies);
+      const node = {
         name: entry.name.replace(/\.md$/, ''),
         path: toRelPath(abs),
         type: 'task',
         meta,
         children: undefined,
-      });
+      };
+      if (includeBodies) node.body = body;
+      nodes.push(node);
     }
   }
 
@@ -97,7 +114,6 @@ async function scanDir(dirAbs, order, parentKey) {
   return [...sortedFolders, ...taskNodes];
 }
 
-/** Read a project folder's `_project.md` frontmatter (or empty meta). */
 async function readProjectMeta(dirAbs) {
   const file = path.join(dirAbs, PROJECT_FILE);
   try {
@@ -108,13 +124,16 @@ async function readProjectMeta(dirAbs) {
   }
 }
 
-/** Read just the frontmatter of a .md file, defensively. */
-async function quickMeta(fileAbs) {
+/** Read task frontmatter (and optionally body) in one pass. */
+async function readTaskFile(fileAbs, includeBodies) {
   try {
     const parsed = matter(await fs.readFile(fileAbs, 'utf8'));
-    return pickDisplayMeta(parsed.data || {});
+    return {
+      meta: pickDisplayMeta(parsed.data || {}),
+      body: includeBodies ? parsed.content || '' : undefined,
+    };
   } catch {
-    return {};
+    return { meta: {}, body: includeBodies ? '' : undefined };
   }
 }
 
@@ -136,7 +155,6 @@ function pickDisplayMeta(fm) {
   ]) {
     if (k in fm) {
       const v = fm[k];
-      // gray-matter may parse unquoted ISO as Date — always expose strings to the client.
       out[k] = v instanceof Date ? v.toISOString() : v;
     }
   }

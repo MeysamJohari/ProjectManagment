@@ -2,7 +2,6 @@
 // Log parsing/building comes from the shared module (single source of truth,
 // mirrors the server — see AGENT.md §3.9 / KNOWN_ISSUES rule J).
 import {
-  parseLogLine,
   parseLogFromBody,
   findLogSectionRange,
   noteLine,
@@ -10,8 +9,11 @@ import {
   replaceLogLineAt,
   splitLogLines,
 } from '@shared/log.js';
+import { dayKey, dueDaysDiff as sharedDueDaysDiff } from '@shared/date.js';
+import { slugify as sharedSlugify } from '@shared/slug.js';
 
-export { parseLogLine, parseLogFromBody, replaceLogLineAt, splitLogLines };
+export { parseLogFromBody, replaceLogLineAt, splitLogLines };
+export { dayKey };
 
 const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
 
@@ -65,10 +67,7 @@ function jalaliParts(date) {
 }
 
 function localDayKey(d) {
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
+  return dayKey(d.getTime());
 }
 
 /**
@@ -116,11 +115,7 @@ function startOfLocalDay(d) {
 
 /** Whole-day difference between a due date and today (negative = overdue). */
 export function dueDaysDiff(dueDate, now = new Date()) {
-  const d = toDate(dueDate);
-  if (!d) return null;
-  const a = startOfLocalDay(d).getTime();
-  const b = startOfLocalDay(now).getTime();
-  return Math.round((a - b) / 86400000);
+  return sharedDueDaysDiff(dueDate, now);
 }
 
 /**
@@ -192,16 +187,6 @@ export function formatDurationFa(ms, { maxUnit = 'days' } = {}) {
   return `${parts[0]}، ${parts[1]} و ${parts[2]}`;
 }
 
-/** Short time only: «۱۴:۳۰». */
-export function formatTime(iso) {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mi = String(d.getMinutes()).padStart(2, '0');
-  return `${toFa(hh)}:${toFa(mi)}`;
-}
-
 /** Strip the `## Log` section from a body string (for task notes). */
 export function stripLogFromBody(body) {
   const range = findLogSectionRange(body);
@@ -243,12 +228,5 @@ export const workLogPayload = workEntryLine;
 
 /** Turn a label into a safe-ish markdown filename slug (latin). */
 export function slugify(text) {
-  const slug = String(text || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[\u0600-\u06FF\s]+/g, '-')
-    .replace(/[^\w-]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-  return slug && slug !== 'task' ? slug : `task-${Date.now()}`;
+  return sharedSlugify(text);
 }

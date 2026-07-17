@@ -1,11 +1,12 @@
 # PM UI Kit — سیستم طراحی مدیریت پروژه
-## نسخه ۱.۰ (فارسی / RTL)
+## نسخه ۲.۰ (Neumorphic / RTL)
 
-> **فلسفه:** وضوح Metabase + نرمی بصری Quotient  
+> **فلسفه:** نرمی بصری Neumorphism + وضوح Metabase  
 > **زبان:** فارسی، راست‌به‌چپ (RTL)  
-> **رنگ برند:** `#7C6BF0` (بنفش)  
-> **تم:** فقط Light — بدون Dark Mode در v1  
-> **Stack هدف:** React + Vite + Tailwind CSS
+> **رنگ برند:** Navy `#2d3648` (هدر) + پاستل ملایم  
+> **تم:** Light + Dark (پیش‌فرض Light)  
+> **Stack هدف:** React + Vite + Tailwind CSS v4  
+> **منبع اصلی:** Neumorphic Dashboard UI skill — `~/.agents/skills/neumorphic-dashboard-ui/`
 
 ---
 
@@ -14,17 +15,19 @@
 | اصل | توضیح |
 |-----|--------|
 | **داده‌محور** | هر صفحه یک سوال مشخص را جواب می‌دهد (امروز چه کارهایی دارم؟ وضعیت پروژه‌ها چطور است؟) |
-| **کم‌نویز** | سطح سفید روی پس‌زمینه خاکستری روشن؛ بدون تزئین اضافه |
+| **نرمی بصری** | عمق از طریق سایه دوگانه (light top-left + dark bottom-right) — بدون حاشیه تخت |
 | **سلسله‌مراتب واضح** | عنوان > وضعیت > یادداشت؛ اعداد بزرگ برای متریک |
 | **قابل اسکن** | Badge رنگی، آیکون یکدست، فاصله‌گذاری منظم |
 | **فارسی‌محور** | RTL پیش‌فرض، فونت بهینه فارسی، اعداد و تاریخ قابل تنظیم |
+| **تم دوگانه** | Light + Dark — تغییر از طریق `data-theme` + `localStorage` |
 
 ### قوانین طلایی
-1. سطح سفید روی `#F4F6F9` — نه glass سنگین
-2. سایه ملایم فقط برای elevation
+1. هر سطح از `var(--bg)` استفاده می‌کند؛ عمق فقط از `box-shadow`
+2. سایه دوگانه برای `neu-convex` (برآمدگی) و `inset` برای `neu-concave` (فرورفتگی)
 3. شعاع ۱۴px برای کارت؛ `full` برای search و badge
-4. رنگ بنفش فقط برای برند/active/focus — بقیه semantic
+4. رنگ navy فقط برای هدر/عنوان — بقیه semantic با پاستل ملایم
 5. انیمیشن ≤ ۲۰۰ms
+6. هرگز از حاشیه تخت یا پس‌زمینه سفید روی سطوح neumorphic استفاده نکن
 
 ---
 
@@ -33,7 +36,7 @@
 ### ۲.۱ تنظیمات پایه HTML
 
 ```html
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" data-theme="light">
 ```
 
 ### ۲.۲ قوانین Layout در RTL
@@ -41,10 +44,10 @@
 | عنصر | جهت |
 |------|-----|
 | Sidebar | **سمت راست** صفحه |
-| Border سایدبار | `border-l` (نه `border-r`) |
+| Border سایدبار | حاشیه ندارد — فقط سایه |
 | آیکون جستجو | سمت **راست** input |
 | Chevron درخت | باز شدن به سمت چپ |
-| Selected tree row | `border-r-2 border-pm-brand` |
+| Selected tree row | `border-r-2` با رنگ status متناظر |
 | Toast | گوشه **بالا-چپ** |
 | Modal actions | دکمه اصلی سمت **راست** |
 | Timeline | خط عمودی سمت **راست** (`border-r-2`) |
@@ -53,15 +56,17 @@
 
 ```css
 :root {
-  --pm-font-sans: "Vazirmatn", "Tahoma", system-ui, sans-serif;
-  --pm-font-mono: "Vazirmatn FD", "JetBrains Mono", monospace;
+  --font-sans: "Vazirmatn", "Tahoma", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
 }
 ```
 
 **فونت اصلی:** [Vazirmatn](https://github.com/rastikerdar/vazirmatn) — خوانایی عالی در UI فارسی، وزن‌های متنوع، مناسب دسکتاپ.
+**فونت اعداد:** JetBrains Mono — برای اعداد و تاریخ‌ها (کلاس `.num`).
 
 ```html
 <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 ```
 
 | Token | Size | Weight | Usage |
@@ -80,12 +85,13 @@
 - `letter-spacing: normal` — از فاصله حروف لاتین استفاده نکن
 - `line-height` حداقل ۱.۵ برای پاراگراف فارسی
 - عناوین انگلیسی در مسیر فایل: `font-mono` + `dir="ltr"` داخل span
-- اعداد: پیش‌فرض فارسی (`۱۲۳`)؛ مسیر فایل و timestamp با `dir="ltr"`
+- اعداد: با `dir="ltr"` و کلاس `.num` برای JetBrains Mono
 
 ```css
-.pm-ltr {
+.num {
   direction: ltr;
   unicode-bidi: isolate;
+  font-family: var(--font-mono);
 }
 ```
 
@@ -93,149 +99,95 @@
 
 ## ۳. Design Tokens
 
-### ۳.۱ رنگ‌ها
+> **منبع اصلی:** Neumorphic Dashboard UI — `tokens.md` و `neu-tokens.css`
+
+### ۳.۱ توکن‌های Neumorphic (Light + Dark)
 
 ```css
 :root {
-  /* ── Surfaces ── */
-  --pm-bg-app:        #F4F6F9;
-  --pm-bg-surface:    #FFFFFF;
-  --pm-bg-subtle:     #EEF1F6;
-  --pm-bg-muted:      #F8FAFC;
+  /* ── Surfaces (مشترک با neumorphic) ── */
+  --bg: #f1f3f6;
+  --bg-dark: #2d3648;
+  --text-dark: #2d3648;
+  --text-muted: #6b7c93;
+  --text-faint: #9aa5b5;
 
-  /* ── Brand (بنفش) ── */
-  --pm-brand:         #7C6BF0;
-  --pm-brand-hover:   #6A58E8;
-  --pm-brand-active:  #5B4AD9;
-  --pm-brand-subtle:  #F0EDFE;
-  --pm-brand-muted:   #C4B8F9;
-
-  /* ── Text ── */
-  --pm-text-primary:   #2E3A4A;
-  --pm-text-secondary: #6B7C93;
-  --pm-text-tertiary:  #9AA5B5;
-  --pm-text-inverse:   #FFFFFF;
-
-  /* ── Border ── */
-  --pm-border:         #E2E8F0;
-  --pm-border-strong:  #CBD5E1;
-  --pm-border-focus:   var(--pm-brand);
-
-  /* ── وضعیت تسک ── */
-  --pm-status-active:    #22C55E;
-  --pm-status-active-bg: #ECFDF5;
-  --pm-status-paused:    #F59E0B;
-  --pm-status-paused-bg: #FFFBEB;
-  --pm-status-done:      #94A3B8;
-  --pm-status-done-bg:   #F1F5F9;
-  --pm-status-backlog:   #6366F1;
-  --pm-status-backlog-bg:#EEF2FF;
-
-  /* ── اولویت ── */
-  --pm-priority-today:    #EF4444;
-  --pm-priority-today-bg: #FEF2F2;
-  --pm-priority-high:     #F97316;
-  --pm-priority-high-bg:  #FFF7ED;
-  --pm-priority-normal:   #6B7C93;
-  --pm-priority-normal-bg:#F1F5F9;
-  --pm-priority-low:      #94A3B8;
-  --pm-priority-low-bg:   #F8FAFC;
-
-  /* ── بازخورد ── */
-  --pm-success: #22C55E;
-  --pm-warning: #F59E0B;
-  --pm-error:   #EF4444;
-  --pm-info:    #7C6BF0;
-
-  /* ── نمودار (پالت Quotient) ── */
-  --pm-chart-1: #7C6BF0;  /* بنفش برند */
-  --pm-chart-2: #22D3EE;  /* فیروزه‌ای */
-  --pm-chart-3: #F472B6;  /* صورتی */
-  --pm-chart-4: #FB923C;  /* نارنجی */
-  --pm-chart-5: #509EE3;  /* آبی */
-
-  /* ── گرادیان نمودار خطی ── */
-  --pm-chart-gradient: linear-gradient(90deg, #509EE3, #7C6BF0, #F472B6);
-
-  /* ── Elevation ── */
-  --pm-shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05);
-  --pm-shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08);
-  --pm-shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.12);
+  /* ── Neumorphic Shadows ── */
+  --shadow-neu-convex: 8px 8px 16px #d1d9e6, -8px -8px 16px #ffffff;
+  --shadow-neu-concave: inset 8px 8px 16px #d1d9e6, inset -8px -8px 16px #ffffff;
+  --shadow-neu-flat: 4px 4px 8px #d1d9e6, -4px -4px 8px #ffffff;
+  --shadow-neu-btn: 4px 4px 8px #d1d9e6, -4px -4px 8px #ffffff;
 
   /* ── Radius ── */
-  --pm-radius-sm:   6px;
-  --pm-radius-md:   10px;
-  --pm-radius-lg:   14px;
-  --pm-radius-xl:   18px;
-  --pm-radius-full: 9999px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
+}
 
-  /* ── Spacing (پایه ۴px) ── */
-  --pm-space-1:  4px;
-  --pm-space-2:  8px;
-  --pm-space-3:  12px;
-  --pm-space-4:  16px;
-  --pm-space-5:  20px;
-  --pm-space-6:  24px;
-  --pm-space-8:  32px;
-  --pm-space-10: 40px;
-  --pm-space-12: 48px;
-
-  /* ── Layout ── */
-  --pm-sidebar-width:     260px;
-  --pm-sidebar-collapsed: 64px;
-  --pm-header-height:     56px;
-  --pm-content-max-width: 1280px;
-
-  /* ── Motion ── */
-  --pm-duration-fast:   120ms;
-  --pm-duration-normal: 180ms;
-  --pm-ease:            cubic-bezier(0.4, 0, 0.2, 1);
+[data-theme="dark"] {
+  --bg: #2d3648;
+  --text-dark: #f1f3f6;
+  --text-muted: #a0aec0;
+  --text-faint: #718096;
+  --shadow-neu-convex: 8px 8px 16px #1e2533, -8px -8px 16px #384358;
+  --shadow-neu-concave: inset 8px 8px 16px #1e2533, inset -8px -8px 16px #384358;
+  --shadow-neu-flat: 4px 4px 8px #1e2533, -4px -4px 8px #384358;
+  --shadow-neu-btn: 4px 4px 8px #1e2533, -4px -4px 8px #384358;
 }
 ```
 
-### ۳.۲ Tailwind Config
+### ۳.۲ رنگ‌های Semantic (پروژه)
+
+```css
+:root {
+  /* ── وضعیت تسک (با badge soft-*) ── */
+  --badge-green: #22c55e;
+  --badge-blue: #3b82f6;
+  --badge-orange: #f97316;
+  --badge-red: #ef4444;
+  --badge-purple: #8b5cf6;
+  --badge-slate: #64748b;
+
+  /* ── اولویت ── */
+  --priority-today: #ef4444;
+  --priority-high: #f97316;
+  --priority-normal: #64748b;
+  --priority-low: #94a3b8;
+
+  /* ── نمودار (پالت pastel) ── */
+  --chart-1: #3b82f6;  /* آبی */
+  --chart-2: #22c55e;  /* سبز */
+  --chart-3: #f97316;  /* نارنجی */
+  --chart-4: #ef4444;  /* قرمز */
+  --chart-5: #8b5cf6;  /* بنفش */
+
+  /* ── گرادیان اصلی ── */
+  --gradient-blue: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  --gradient-orange: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+}
+```
+
+### ۳.۳ Tailwind Config (به‌روزرسانی شده)
+
+> **توجه:** توکن‌های neumorphic از طریق `neu-tokens.css` و `@theme` تعریف می‌شوند. این بخش فقط توکن‌های پروژه را نشان می‌دهد.
 
 ```js
-export default {
-  theme: {
-    extend: {
-      colors: {
-        pm: {
-          bg: { app: '#F4F6F9', surface: '#FFFFFF', subtle: '#EEF1F6' },
-          brand: {
-            DEFAULT: '#7C6BF0',
-            hover: '#6A58E8',
-            active: '#5B4AD9',
-            subtle: '#F0EDFE',
-            muted: '#C4B8F9',
-          },
-          text: { primary: '#2E3A4A', secondary: '#6B7C93', tertiary: '#9AA5B5' },
-          border: { DEFAULT: '#E2E8F0', strong: '#CBD5E1' },
-          status: {
-            active: '#22C55E', paused: '#F59E0B',
-            done: '#94A3B8', backlog: '#6366F1',
-          },
-          chart: {
-            1: '#7C6BF0', 2: '#22D3EE', 3: '#F472B6',
-            4: '#FB923C', 5: '#509EE3',
-          },
-        },
-      },
-      borderRadius: {
-        pm: { sm: '6px', md: '10px', lg: '14px', xl: '18px' },
-      },
-      boxShadow: {
-        'pm-sm': '0 1px 2px rgba(16,24,40,0.05)',
-        'pm-md': '0 4px 12px rgba(16,24,40,0.08)',
-        'pm-lg': '0 12px 32px rgba(16,24,40,0.12)',
-      },
-      fontFamily: {
-        sans: ['Vazirmatn', 'Tahoma', 'system-ui', 'sans-serif'],
-        mono: ['Vazirmatn FD', 'monospace'],
-      },
-    },
-  },
-};
+// در client/src/styles/neu-tokens.css با Tailwind v4
+@theme {
+  --color-neu-bg: var(--bg);
+  --color-neu-text: var(--text-dark);
+  --color-neu-muted: var(--text-muted);
+  --shadow-neu-convex: var(--shadow-neu-convex);
+  --shadow-neu-concave: var(--shadow-neu-concave);
+  --shadow-neu-flat: var(--shadow-neu-flat);
+  --shadow-neu-btn: var(--shadow-neu-btn);
+  --radius-neu-sm: var(--radius-sm);
+  --radius-neu-md: var(--radius-md);
+  --radius-neu-lg: var(--radius-lg);
+  --radius-neu-xl: var(--radius-xl);
+}
 ```
 
 ---
@@ -246,23 +198,29 @@ export default {
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│  [آواتار] سلام، میثم          [..............جستجو 🔍]  [لوگو] │  56px
+│  [آواتار] سلام، میثم          [..............جستجو]  [تنظیمات تم] │  neu-convex navbar
 ├──────────────────────────────────────────────────┬──────────┤
 │                                                  │          │
 │  محتوای اصلی / پنل جزئیات                        │ Sidebar  │
-│  (max-width 1280px, padding 24px)                │ 260px    │
+│  (p-5 sm:p-6)                                   │ 21vw     │
 │                                                  │          │
-│  ┌─────────────┐  ┌─────────────────────────┐   │ ناوبری   │
-│  │ کارت امروز  │  │ ویرایشگر / جزئیات       │   │ درخت     │
-│  └─────────────┘  └─────────────────────────┘   │ پروژه    │
-│                                                  │          │
+│  ┌─────────────┐  ┌─────────────────────────┐   │ neu-convex│
+│  │ کارت امروز  │  │ ویرایشگر / جزئیات       │   │ ناوبری   │
+│  └─────────────┘  └─────────────────────────┘   │ درخت     │
+│                                                  │ پروژه    │
 └──────────────────────────────────────────────────┴──────────┘
 ```
+
+**نکات neumorphic:**
+- Navbar و Sidebar از `neu-convex` استفاده می‌کنند
+- محتوای اصلی `p-5 sm:p-6` تا سایه‌های neumorphic بریده نشوند
+- اسکرول‌بار مخفی (`scrollbar-none`) با حفظ scroll
 
 ### ۴.۲ Breakpoints
 
 | Name | Width | رفتار |
 |------|-------|-------|
+| `sm` | ≥640px | تغییر padding |
 | `md` | ≥768px | دو ستونه |
 | `lg` | ≥1024px | layout کامل |
 | `xl` | ≥1280px | محدودیت عرض محتوا |
@@ -275,18 +233,27 @@ export default {
 | داشبورد | `grid-cols-1 lg:grid-cols-12 gap-4` |
 | پروژه‌ها | سایدبار ثابت + پنل انعطاف‌پذیر |
 
+### ۴.۴ سایدبار
+
+- **دسکتاپ:** `21vw` عرض، `neu-convex`
+- **موبایل:** `80vw` از سمت راست، drawer با backdrop
+- **حالت collapse:** 72px فقط آیکون‌ها
+- **ذخیره وضعیت:** `pm-sidebar-collapsed` در `localStorage`
+
 ---
 
 ## ۵. کامپوننت‌ها
+
+> **منبع اصلی:** Neumorphic Dashboard UI — `components.md` و `primitives.md`
 
 ### ۵.۱ Sidebar (ناوبری راست)
 
 ```
 ┌─────────────────────┐
-│  ◆ مدیریت پروژه     │
+│  ◆ مدیریت پروژه     │  ← neu-flat logo
 ├─────────────────────┤
 │  فضای کار           │  ← section label
-│    ○ امروز          │  ← active: bg-brand-subtle
+│    ○ امروز          │  ← active: neu-concave
 │    ○ پروژه‌ها       │
 │    ○ جستجو          │
 ├─────────────────────┤
@@ -300,67 +267,89 @@ export default {
 ```
 
 **وضعیت‌ها:**
-- پیش‌فرض: `text-secondary`
-- Hover: `bg-subtle`
-- Active: `bg-brand-subtle text-brand font-medium`
+- پیش‌فرض: `neu-btn side-nav-item` — بدون حاشیه
+- Hover: `hover:shadow-neu-flat`
+- Active: `neu-concave is-active`
 - Badge: دایره نارنجی/قرمز با عدد
+
+**ساختار کد:**
+```jsx
+<nav className="neu-convex sidebar">
+  <div className="neu-flat nav-logo"><Icon name="cube" /></div>
+  <button className="neu-btn side-nav-item is-active">امروز</button>
+  <button className="neu-btn side-nav-item">پروژه‌ها</button>
+  {/* درخت پروژه */}
+</nav>
+```
 
 ### ۵.۲ TopBar
 
 ```jsx
-<input
-  placeholder="جستجوی تسک‌ها..."
-  className="h-10 w-full max-w-md rounded-full bg-pm-bg-subtle pr-10 pl-4
-             text-body placeholder:text-pm-text-tertiary
-             focus:bg-pm-bg-surface focus:ring-2 focus:ring-pm-brand/30"
-/>
-{/* آیکون Search absolute: right-3 */}
+<header className="neu-convex navbar">
+  <div className="neu-concave nav-search">
+    <Icon name="search" />
+    <input placeholder="جستجوی تسک‌ها..." />
+  </div>
+  <button className="neu-btn theme-toggle">
+    <Icon name="moon" className="theme-icon-dark" />
+    <Icon name="sun" className="theme-icon-light" />
+  </button>
+</header>
 ```
 
 ### ۵.۳ Button
 
 | Variant | کاربرد | استایل |
 |---------|--------|--------|
-| **اصلی** | ذخیره، ایجاد | `bg-pm-brand text-white hover:bg-pm-brand-hover` |
-| **ثانویه** | انصراف | `bg-subtle border border-pm-border` |
-| **شبح** | آیکون | `hover:bg-subtle` |
-| **خطر** | حذف | `text-error border border-red-200 hover:bg-red-50` |
-| **خط‌چین** | + تسک جدید | `border-dashed border-strong` |
+| **اصلی** | ذخیره، ایجاد | `btn btn-primary` (گرادیان آبی) |
+| **ثانویه** | انصراف | `btn btn-outline` (neu-shadow) |
+| **شبح** | آیکون | `neu-btn` |
+| **خطر** | حذف | `btn btn-outline btn-danger` |
+| **خط‌چین** | + تسک جدید | `btn btn-dashed btn-sm` |
 
 **اندازه:** `sm` h-8 | `md` h-9 | `lg` h-10  
 **متن نمونه:** «ذخیره»، «انصراف»، «حذف تسک»، «+ تسک جدید»
+
+**نکات neumorphic:**
+- دکمه‌ها از `neu-btn` برای حالت interactive استفاده می‌کنند
+- حالت `:active` از `inset shadow` استفاده می‌کند
+- بدون `transform: scale` یا bounce animation
 
 ### ۵.۴ Badge و Tag
 
 **وضعیت تسک:**
 
-| Status | فارسی | رنگ |
-|--------|-------|-----|
-| active | فعال | سبز |
-| paused | متوقف | کهربایی |
-| done | انجام‌شده | خاکستری |
-| backlog | بک‌لاگ | نیلی |
+| Status | فارسی | کلاس |
+|--------|-------|------|
+| active | فعال | `soft-green` |
+| paused | متوقف | `soft-orange` |
+| done | انجام‌شده | `soft-purple` |
+| backlog | بک‌لاگ | `soft-slate` |
 
 **اولویت:**
 
-| Priority | فارسی |
-|----------|-------|
-| today | امروز |
-| high | بالا |
-| normal | عادی |
-| low | پایین |
+| Priority | فارسی | کلاس |
+|----------|-------|------|
+| today | امروز | `soft-red` |
+| high | بالا | `soft-red` |
+| normal | عادی | `soft-orange` |
+| low | پایین | `soft-slate` |
 
 ```jsx
-<span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5
-                 text-label font-medium bg-pm-status-active-bg text-pm-status-active">
-  <span className="h-1.5 w-1.5 rounded-full bg-current" />
-  فعال
+<span className="badge soft-green">
+  <Icon name="circle" size={8} />
+  <span className="badge-label">فعال</span>
 </span>
 ```
 
+**نکات:**
+- از `badge soft-*` به جای رنگ‌های سفارشی استفاده کن
+- رنگ‌ها از `--badge-*-text` token می‌آیند
+- Dot indicator با `badge-dot` کلاس
+
 ### ۵.۵ Card
 
-#### کارت متریک
+#### کارت متریک (stat-card)
 ```
 ┌────────────────────────┐
 │ [آیکون]  تسک‌های فعال  │
@@ -368,6 +357,9 @@ export default {
 │  ↑ ۱ نسبت به دیروز    │
 └────────────────────────┘
 ```
+
+**کلاس:** `neu-convex stat-card`  
+**آیکون:** `stat-icon` (neu-flat, 40×40, flex-center)
 
 #### کارت تسک
 ```
@@ -379,17 +371,20 @@ export default {
 └──────────────────────────────┘
 ```
 
-#### کارت پنل
+**کلاس:** `neu-convex cursor-grab p-3`
+
+#### کارت پنل (modal-shell)
+- کانتینر: `neu-convex modal-shell`
 - هدر: `border-b px-5 py-3`
 - بدنه: `p-5`
 
 ### ۵.۶ Form Controls
 
 ```
-input/select: h-9 px-3 rounded-pm-md border border-pm-border
-textarea: min-h-[80px] px-3 py-2
+input/select: neu-concave wrapper + transparent input
+textarea: neu-concave + min-h-[80px] px-3 py-2
 AutoResizeTextarea (last_note): resize-none overflow-hidden — ارتفاع با scrollHeight
-focus: border-pm-brand ring-2 ring-pm-brand/20
+focus: ring-2 ring-blue-500/20
 label: text-label text-secondary mb-1.5
 ```
 
@@ -401,18 +396,30 @@ label: text-label text-secondary mb-1.5
 **Select وضعیت:** فعال | متوقف | انجام‌شده | بک‌لاگ  
 **Select اولویت:** امروز | بالا | عادی | پایین
 
+**نکات neumorphic:**
+- Input داخل `neu-concave` با `background: transparent`
+- Select با `appearance: none` و chevron سفارشی
+- هرگز `background: var(--bg)` روی input نگذار
+
 ### ۵.۷ Tree (درخت پروژه)
 
-- تورفتگی: ۱۶px در هر سطح
-- ارتفاع ردیف: ۳۲px
-- انتخاب: `bg-brand-subtle border-r-2 border-pm-brand`
+- تورفتگی: `depth × 24 + 12px` (inline-start)
+- ارتفاع ردیف: `min-height: 46px`
+- انتخاب: `neu-concave` + `border-r-2` با رنگ status
 - دکمه +: در سمت چپ ردیف (ابتدای LTR در RTL)
-- **Drag-and-drop:**
+- آیکون فولدر: ریشه نارنجی، میانی بنفش، تو در تو سبز
+
+**Drag-and-drop:**
   - تسک‌ها و فولدرهای پروژه `draggable` (inbox نه)
   - Drop تسک روی فولدر → انتقال (`POST /api/move`)
   - Drop فولدر روی فولدر هم‌سطح → تغییر ترتیب (`POST /api/reorder`)
-  - حالت drag-over: `bg-pm-brand/10 ring-1 ring-pm-brand/30`
+  - حالت drag-over: `ring-2 ring-blue-500/30`
   - `_inbox` همیشه اول؛ قابل جابجایی نیست
+
+**Badge وضعیت در درخت:**
+- عرض کافی: متن کامل
+- عرض کم (`@container tree-row max-width: 280px`): فقط دایره رنگی
+- `title` و `aria-label` همیشه متن کامل
 
 ### ۵.۷.۱ Markdown Editor (بدنه تسک)
 
@@ -433,16 +440,19 @@ label: text-label text-secondary mb-1.5
                        بک‌لاگ ← فعال
 ```
 
-- خط: `border-r-2 border-pm-border` (سمت راست)
-- نقطه: `bg-pm-brand`
+- خط: `border-r-2` با رنگ `var(--text-faint)` (سمت راست)
+- نقطه: رنگ status متناظر (از `statusBadge(ev.to)`)
 - فلش وضعیت: `←` در RTL (قدیم ← جدید)
+- کارت‌ها: `neu-convex` با `min-width: 0` و `overflow: hidden`
 
 ### ۵.۹ Modal
+
+**کلاس:** `neu-convex modal-shell`
 
 **مثال: مودال توقف تسک**
 - عنوان: «قبل از توقف، یادداشت بنویسید»
 - توضیح: `text-secondary`
-- Textarea اجباری
+- Textarea اجباری ( داخل `neu-concave` )
 - دکمه‌ها: «انصراف» (ثانویه) | «توقف تسک» (اصلی، غیرفعال تا پر شدن)
 
 ### ۵.۱۰ Toast
@@ -450,6 +460,7 @@ label: text-label text-secondary mb-1.5
 - موقعیت: بالا-چپ
 - انواع: موفق | هشدار | خطا | اطلاعات
 - نمونه: «تسک دیگری فعال است: [عنوان]»
+- استایل: `neu-convex` با آیکون status
 
 ### ۵.۱۱ Empty State
 
@@ -462,33 +473,34 @@ label: text-label text-secondary mb-1.5
 
 ### ۵.۱۲ Loading
 
-- Skeleton: `animate-pulse bg-subtle rounded-pm-md`
-- Spinner: حلقه بنفش ۲۰px
+- Skeleton: `animate-pulse neu-flat rounded-neu-md`
+- Spinner: حلقه آبی ۲۰px
 - Tree skeleton: ۵ خط با تورفتگی متفاوت
 
 ---
 
 ## ۶. نمودارها و آنالیتیکس (Charts)
 
-> الهام: Quotient + سادگی Metabase — داده واضح، رنگ‌های پاستلی، بدون شلوغی
+> **منبع اصلی:** Neumorphic Dashboard UI — `charts-tables.md`  
+> الهام: Quotient + سادگی Metabase — داده واضح، رنگ‌های pastel، بدون شلوغی
 
 ### ۶.۱ پالت نمودار
 
 | Index | رنگ | کاربرد نمونه |
 |-------|-----|--------------|
-| 1 | `#7C6BF0` | سری اصلی / برند |
-| 2 | `#22D3EE` | سری دوم |
-| 3 | `#F472B6` | سری سوم |
-| 4 | `#FB923C` | هشدار / روند |
-| 5 | `#509EE3` | سری مکمل |
+| 1 | `#3b82f6` | سری اصلی / آبی |
+| 2 | `#22c55e` | سری دوم / سبز |
+| 3 | `#f97316` | سری سوم / نارنجی |
+| 4 | `#ef4444` | هشدار / قرمز |
+| 5 | `#8b5cf6` | سری مکمل / بنفش |
 
 **قانون:** حداکثر ۵ سری در یک نمودار؛ بیشتر → جدول
 
-### ۶.۲ کارت متریک (MetricCard)
+### ۶.۲ کارت متریک (stat-card)
 
 ```
 ┌─────────────────────────────┐
-│  [🟣]   کل تسک‌ها            │
+│  [🔵]   کل تسک‌ها            │
 │         ۴۸                   │
 │  ▲ ۵٪  نسبت به هفته قبل      │  ← رنگ نارنجی/سبز
 └─────────────────────────────┘
@@ -496,12 +508,12 @@ label: text-label text-secondary mb-1.5
 
 | بخش | استایل |
 |-----|--------|
-| کانتینر | `bg-surface rounded-pm-lg shadow-pm-sm p-5` |
-| آیکون | دایره ۴۰px، `bg-brand-subtle`، آیکون `text-brand` |
+| کانتینر | `neu-convex stat-card p-5` |
+| آیکون | `stat-icon neu-flat` (40×40, flex-center) |
 | برچسب | `text-label text-secondary` |
 | عدد | `text-metric text-primary` |
-| روند مثبت | `text-success` + ▲ |
-| روند منفی | `text-error` + ▼ |
+| روند مثبت | `text-green-500` + ▲ |
+| روند منفی | `text-red-500` + ▼ |
 
 **متریک‌های پیشنهادی PM:**
 - تسک‌های فعال
@@ -645,10 +657,10 @@ label: text-label text-secondary mb-1.5
 ### ۶.۱۰ Chart Card (قاب مشترک همه نمودارها)
 
 ```jsx
-<div className="rounded-pm-lg border border-pm-border bg-pm-bg-surface shadow-pm-sm">
-  <div className="flex items-center justify-between border-b border-pm-border px-5 py-3">
-    <h3 className="text-title text-pm-text-primary">تسک‌های تکمیل‌شده</h3>
-    <select className="text-body-sm text-secondary"> {/* بازه زمانی */} </select>
+<div className="neu-convex rounded-neu-lg">
+  <div className="flex items-center justify-between border-b border-[var(--text-faint)]/20 px-5 py-3">
+    <h3 className="text-title text-primary">تسک‌های تکمیل‌شده</h3>
+    <select className="neu-concave text-body-sm text-secondary"> {/* بازه زمانی */} </select>
   </div>
   <div className="p-5">
     {/* chart */}
@@ -669,23 +681,30 @@ label: text-label text-secondary mb-1.5
 
 ## ۷. آیکون‌ها
 
-**کتابخانه:** Lucide React — stroke 1.5px
+**کتابخانه:** Font Awesome 6 — `fas` / `far` / `fab`  
+**کامپوننت:** `client/src/components/ui/Icon.jsx`
 
 | کاربرد | آیکون | برچسب فارسی |
 |--------|-------|-------------|
-| امروز | `CalendarCheck` | امروز |
-| پروژه‌ها | `FolderTree` | پروژه‌ها |
-| تسک | `FileText` | تسک |
-| پروژه | `Folder` | پروژه |
-| جستجو | `Search` | جستجو |
-| افزودن | `Plus` | افزودن |
-| ذخیره | `Check` | ذخیره |
-| حذف | `Trash2` | حذف |
-| تنظیمات | `Settings` | تنظیمات |
-| نمودار | `BarChart3` | آمار |
-| تقویم | `Calendar` | تقویم |
+| امروز | `fas fa-calendar-check` | امروز |
+| پروژه‌ها | `fas fa-folder-tree` | پروژه‌ها |
+| تسک | `far fa-file-alt` | تسک |
+| پروژه | `fas fa-folder` | پروژه |
+| جستجو | `fas fa-search` | جستجو |
+| افزودن | `fas fa-plus` | افزودن |
+| ذخیره | `fas fa-check` | ذخیره |
+| حذف | `fas fa-trash` | حذف |
+| تنظیمات | `fas fa-sliders-h` | تنظیمات |
+| نمودار | `fas fa-chart-bar` | آمار |
+| تقویم | `far fa-calendar` | تقویم |
+| تم | `fas fa-moon` / `fas fa-sun` | تغییر تم |
 
 **اندازه:** ۱۶ (inline) | ۱۸ (nav) | ۲۰ (button) | ۲۴ (empty)
+
+**نکات:**
+- همه آیکون‌ها از طریق `Icon` کامپوننت رندر می‌شوند
+- `aria-hidden="true"` روی آیکون‌های تزئینی
+- `aria-label` فارسی روی دکمه‌های آیکون‌دار
 
 ---
 
@@ -716,61 +735,95 @@ label: text-label text-secondary mb-1.5
 
 ## ۹. دسترسی‌پذیری
 
-- کنتراست متن: ≥ 4.5:1
-- Focus: `ring-2 ring-pm-brand ring-offset-2`
+> **منبع اصلی:** Neumorphic Dashboard UI — `accessibility.md`
+
+- کنتراست متن: ≥ 4.5:1 (مخصوصاً در neumorphism که contrast پایین است)
+- Focus: `ring-2 ring-blue-500 ring-offset-2`
 - `aria-label` فارسی برای دکمه‌های آیکون‌دار
 - نمودارها: `aria-label` + جدول داده پنهان برای screen reader
 - `prefers-reduced-motion`: بدون انیمیشن نمودار
+- Touch targets: حداقل 44×44px برای دکمه‌ها در موبایل
+- Icon wells: همیشه `flex-center` برای تراز صحیح آیکون‌ها
 
 ---
 
 ## ۱۰. اسکرول‌بار
 
 ```css
+/* اسکرول‌بار مخفی در محتوای اصلی */
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* اسکرول‌بار سفارشی در سایر بخش‌ها */
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
+  background: var(--text-faint);
   border-radius: 10px;
 }
 ```
 
 ---
 
-## ۱۱. فهرست کامپوننت‌های UI Kit
+## ۱۱. فهرست کامپوننت‌های پروژه
+
+> **ساختار واقعی پروژه:**
 
 ```
-ui/
-├── tokens/
-│   ├── colors.css
-│   └── typography.css
-├── primitives/
-│   ├── Button.jsx
-│   ├── Badge.jsx
-│   ├── Card.jsx
-│   ├── Input.jsx
-│   ├── Select.jsx
-│   ├── Modal.jsx
-│   ├── Toast.jsx
-│   └── Skeleton.jsx
-├── layout/
-│   ├── AppShell.jsx
-│   ├── Sidebar.jsx
-│   └── TopBar.jsx
-├── charts/
-│   ├── ChartCard.jsx
-│   ├── MetricCard.jsx
-│   ├── LineChart.jsx
-│   ├── DonutChart.jsx
-│   ├── ProgressRing.jsx
-│   ├── BarChart.jsx
-│   ├── CalendarWidget.jsx
-│   └── FeatureList.jsx
-└── patterns/
-    ├── TaskCard.jsx
-    ├── StatusBadge.jsx
-    ├── PriorityBadge.jsx
-    ├── TreeNode.jsx
-    └── LogTimeline.jsx
+client/src/
+├── styles/
+│   ├── neu-tokens.css          ← توکن‌های neumorphic
+│   ├── neu-theme.css           ← تم light/dark
+│   └── neu-components.css      ← کلاس‌های neumorphic
+├── components/
+│   ├── ui/
+│   │   ├── Icon.jsx            ← کامپوننت Font Awesome
+│   │   ├── Button.jsx
+│   │   ├── Badge.jsx
+│   │   ├── Card.jsx
+│   │   ├── Input.jsx
+│   │   ├── Modal.jsx
+│   │   ├── Toast.jsx
+│   │   ├── Feedback.jsx
+│   │   ├── JalaliDatePicker.jsx
+│   │   └── LiveClock.jsx
+│   ├── layout/
+│   │   ├── AppShell.jsx
+│   │   ├── Sidebar.jsx
+│   │   ├── TopBar.jsx
+│   │   └── CurrentBanner.jsx
+│   ├── Sidebar/
+│   │   ├── ProjectTree.jsx
+│   │   └── TreeNode.jsx
+│   ├── Today/
+│   │   ├── TodayView.jsx
+│   │   └── PomodoroCard.jsx
+│   ├── Detail/
+│   │   ├── DetailPanel.jsx
+│   │   ├── FrontmatterEditor.jsx
+│   │   ├── LogTimeline.jsx
+│   │   ├── LogEventModal.jsx
+│   │   ├── AddLogEntryModal.jsx
+│   │   ├── EditLogEntryModal.jsx
+│   │   ├── EndFocusModal.jsx
+│   │   ├── WorkEntryFields.jsx
+│   │   ├── ChecklistEditor.jsx
+│   │   └── CurrentFocusToggle.jsx
+│   ├── Board/
+│   │   └── BoardView.jsx
+│   ├── Projects/
+│   │   └── ProjectsView.jsx
+│   ├── Insights/
+│   │   └── InsightsView.jsx
+│   └── CommandPalette/
+│       └── CommandPalette.jsx
+└── lib/
+    ├── format.js               ← توابع تاریخ Jalali
+    └── constants.js            ← STATUS, PRIORITY maps
 ```
 
 ---
@@ -780,11 +833,18 @@ ui/
 | مورد | انتخاب |
 |------|--------|
 | زبان | فارسی RTL |
-| فونت | Vazirmatn |
-| رنگ برند | `#7C6BF0` |
-| Dark mode | خارج از scope v1 |
-| نمودارها | بله — بخش ۶ |
+| فونت | Vazirmatn + JetBrains Mono |
+| سیستم طراحی | Neumorphic Dashboard UI |
+| تم | Light + Dark |
+| آیکون‌ها | Font Awesome 6 |
+| نمودارها | بله — بخش ۶ (neumorphic bars) |
+| منبع اصلی | `~/.agents/skills/neumorphic-dashboard-ui/` |
 
 ---
 
-*PM UI Kit v1.0 — فارسی / RTL / بنفش #7C6BF0*
+**منابع مرتبط:**
+- `knowledge/ui/design-system.md` — اصول و قوانین پروژه
+- `neu-tokens.css` — توکن‌های neumorphic
+- `neu-components.css` — کلاس‌های neumorphic
+
+*PM UI Kit v2.0 — Neumorphic / RTL / Light+Dark*

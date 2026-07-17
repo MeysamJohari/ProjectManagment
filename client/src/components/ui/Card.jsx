@@ -6,10 +6,6 @@ export function Card({ className = '', children, ...props }) {
   );
 }
 
-export function CardHeader({ className = '', children }) {
-  return <div className={`px-5 py-3 ${className}`}>{children}</div>;
-}
-
 export function CardBody({ className = '', children }) {
   return <div className={`p-5 ${className}`}>{children}</div>;
 }

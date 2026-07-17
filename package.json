@@ -8,7 +8,7 @@
     "dev": "concurrently -n server,client -c magenta,cyan \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
     "build": "npm run build --prefix client",
     "start": "npm run start --prefix server",
-    "test": "node --test \"shared/**/*.test.js\""
+    "test": "node --test \"shared/**/*.test.js\" \"server/**/*.test.js\""
   },
   "devDependencies": {
     "concurrently": "^8.2.2"

@@ -67,7 +67,7 @@ itemRouter.post('/item/log', async (req, res) => {
     }
 
     const item = await readItem(relPath);
-    autoCommit(`${relPath} work logged`);
+    autoCommit(`${relPath} work logged`, relPath);
     res.json(item);
   } catch (err) {
     if (err.code === 'E_ESCAPE') return res.status(400).json({ error: err.message });
@@ -124,7 +124,7 @@ itemRouter.post('/item', async (req, res) => {
       item = (await readItem(relPath)) || item;
     }
 
-    autoCommit(`${toRelPath(abs)} updated`);
+    autoCommit(`${toRelPath(abs)} updated`, toRelPath(abs));
     res.json(item);
   } catch (err) {
     if (err.code === 'E_ESCAPE') return res.status(400).json({ error: err.message });
@@ -145,7 +145,7 @@ itemRouter.delete('/item', async (req, res) => {
 
     await fs.unlink(abs);
 
-    autoCommit(`${relPath} deleted`);
+    autoCommit(`${relPath} deleted`, relPath);
     res.json({ ok: true });
   } catch (err) {
     if (err.code === 'E_ESCAPE') return res.status(400).json({ error: err.message });
@@ -188,7 +188,7 @@ itemRouter.post('/move', async (req, res) => {
 
     await fs.rename(srcAbs, destAbs);
 
-    autoCommit(`moved ${from} → ${toRelPath(destAbs)}`);
+    autoCommit(`moved ${from} → ${toRelPath(destAbs)}`, [from, toRelPath(destAbs)]);
     res.json({ ok: true, newPath: toRelPath(destAbs) });
   } catch (err) {
     if (err.code === 'E_ESCAPE') return res.status(400).json({ error: err.message });
@@ -227,7 +227,7 @@ itemRouter.post('/reorder', async (req, res) => {
     }
 
     const saved = await setFolderOrder(parent, orderedPaths);
-    autoCommit(`reordered folders under ${parent || 'root'}`);
+    autoCommit(`reordered folders under ${parent || 'root'}`, '.tree-order.json');
     res.json({ ok: true, order: saved });
   } catch (err) {
     if (err.code === 'E_ESCAPE') return res.status(400).json({ error: err.message });

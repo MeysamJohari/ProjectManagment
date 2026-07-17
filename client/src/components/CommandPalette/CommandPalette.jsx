@@ -3,11 +3,9 @@ import { useTree } from '../../hooks/useTree.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { collectTasks, searchTasks } from '../../lib/treeWalk.js';
 import { VIEWS } from '../../lib/constants.js';
-import { slugify } from '../../lib/format.js';
+import { createInboxTask } from '../../lib/createInboxTask.js';
 import { api } from '../../api/client.js';
 import { Icon } from '../ui/Icon.jsx';
-
-const INBOX = '_inbox';
 
 const QUICK_ACTIONS = [
   { id: 'view-today', icon: 'calendarCheck', label: VIEWS.today, run: (s) => s.setView('today') },
@@ -68,12 +66,7 @@ export function CommandPalette() {
       }
       if (row.type === 'capture') {
         try {
-          const path = `${INBOX}/task-${slugify(row.title)}.md`;
-          await api.createItem({
-            path,
-            frontmatter: { title: row.title, type: 'task', status: 'backlog', priority: 'normal' },
-            body: '',
-          });
+          const { path } = await createInboxTask(api, row.title);
           bumpTree();
           select(path);
           pushToast('success', 'تسک ساخته شد.');

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useStats } from '../../hooks/useStats.js';
 import { useAppStore } from '../../store/useAppStore.js';
+import { normalizeCurrents } from '../../lib/currents.js';
 import { api } from '../../api/client.js';
 import { Card, CardBody } from '../ui/Card.jsx';
 import { Skeleton, EmptyState } from '../ui/Feedback.jsx';
@@ -102,9 +103,7 @@ function StatsContent({ stats, onResetDone }) {
       bumpTree();
       try {
         const cur = await api.getCurrent();
-        useAppStore.getState().setCurrents(
-          Array.isArray(cur.currents) ? cur.currents : cur.current ? [cur.current] : []
-        );
+        useAppStore.getState().setCurrents(normalizeCurrents(cur));
       } catch {
         /* ignore */
       }

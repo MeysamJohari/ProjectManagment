@@ -69,7 +69,7 @@ timestamp: 2026-07-04T00:00:00+04:00
 
 **Alternatives:** Partial token swap on Tailwind v3. Rejected — skill canonical path is Tailwind v4.
 
-**Consequences:** `pm-ui-kit.md` superseded for visuals; `knowledge/ui/design-system.md` points to neumorphic skill. Status/priority badges use `badge soft-*` classes.
+**Consequences:** `pm-ui-kit.md` updated to v2.0 aligning with neumorphic system; `knowledge/ui/design-system.md` points to neumorphic skill. Status/priority badges use `badge soft-*` classes.
 
 **Status:** active
 
@@ -181,7 +181,7 @@ timestamp: 2026-07-04T00:00:00+04:00
 
 **Alternatives:** Keep forced switch + stop_note; soft “offer to stop one” on 5th. Rejected — user preferred a clear hard cap and additive multi-focus.
 
-**Consequences:** PauseNoteModal switch flow is no longer the default start-work path. Agents must pass `path` when clearing under multi-focus. Open-session stats already keyed by per-task `is_current` remain correct.
+**Consequences:** `PauseNoteModal` حذف شد؛ مسیر شروع کار دیگر switch+stop_note اجباری نیست. Agents must pass `path` when clearing under multi-focus. Open-session stats already keyed by per-task `is_current` remain correct.
 
 **Status:** active
 
@@ -192,6 +192,18 @@ timestamp: 2026-07-04T00:00:00+04:00
 **Decision:** `DailyBars` builds one column per day of the **current Jalali month** via `currentJalaliMonthDays()` (`client/src/lib/format.js`, `Intl` persian calendar with latin digits). Each entry carries the Gregorian `YYYY-MM-DD` key plus the Jalali day number, and is joined against server `perDay` — **storage, API, and `dayKey` remain Gregorian**. Jalali day numbers label each column (today highlighted); future days and days outside the fetched range are dimmed (`opacity-40`). Axis labels (max / ۰) sit in a row above the chart.
 
 **Alternatives:** Convert stored keys to Jalali. Rejected — Gregorian keys are the cross-file contract (`shared/duration.js` `dayKey`, stats API).
+
+**Status:** active
+
+## 2026-07-12 — Safe optimization pass (no API/UX contract change)
+
+**Context:** After many incremental features, dead deps/code and duplicated fetches/I/O accumulated.
+
+**Decision:** (1) Remove unused client/server deps and dead modules (`PauseNoteModal.jsx` deleted from disk, `moveToTrash`, orphan CSS). (2) Centralize tree + currents in Zustand with fetch dedupe; lazy-load views; shared 1s `useNow` ticker; path-level expand selectors. (3) Cache `buildTree` with mutation invalidation via `autoCommit` only (no duplicate `invalidateTreeCache` in routes); stats single-scan with bodies; scoped `git add`; `extractLogSection` via `findLogSectionRange`. (4) Move `dayKey` / `dueDaysDiff` / slug helpers to `shared/date.js` + `shared/slug.js`. (5) `useTree` compares `treeVersion` at fetch start vs end — if `bumpTree` ran mid-flight, refetch so the cache is not left stale.
+
+**Alternatives:** Large rewrite of views folder structure. Deferred — behavior-preserving cleanup first.
+
+**Consequences:** `npm test` covers shared + `server/__tests__/files.test.js`. Agents must invalidate tree via `autoCommit` / `invalidateTreeCache` on new mutation paths. Concurrent mount dedupe stays; mid-fetch bumps are handled in `finally`.
 
 **Status:** active
 

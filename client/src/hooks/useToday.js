@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api, ApiError } from '../api/client.js';
+import { normalizeCurrents } from '../lib/currents.js';
 
 export function useToday() {
   const [data, setData] = useState(null);
@@ -23,14 +24,9 @@ export function useToday() {
     refresh();
   }, [refresh]);
 
-  const currents = Array.isArray(data?.currents)
-    ? data.currents
-    : data?.current
-      ? [data.current]
-      : [];
+  const currents = normalizeCurrents(data);
 
   return {
-    current: currents[0] || null,
     currents,
     overdue: data?.overdue ?? [],
     today: data?.today ?? [],

@@ -2,21 +2,9 @@ import { Router } from 'express';
 import { buildTree, walkTasks } from '../lib/tree.js';
 import { readItem } from '../lib/files.js';
 import { openSessionSince } from '../../shared/duration.js';
+import { dueDaysDiff } from '../../shared/date.js';
 
 export const todayRouter = Router();
-
-/** Whole-day difference between a YYYY-MM-DD due date and today (local). */
-function dueDaysDiff(dueDate) {
-  if (!dueDate) return null;
-  const s = String(dueDate);
-  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(s);
-  if (Number.isNaN(d.getTime())) return null;
-  d.setHours(0, 0, 0, 0);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return Math.round((d.getTime() - today.getTime()) / 86400000);
-}
 
 todayRouter.get('/today', async (_req, res) => {
   try {

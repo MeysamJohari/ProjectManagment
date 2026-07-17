@@ -35,6 +35,34 @@
 
 ## ۱. موارد رفع‌شده (Fixed)
 
+### #32 — کهنگی کش درخت وقتی bumpTree وسط fetch در useTree رخ دهد [FIXED]
+**تاریخ:** 2026-07-12
+**ناحیه:** `client/src/hooks/useTree.js`
+**شدت:** Medium
+**علامت (Symptom):** بعد از mutation سریع پشت‌سرهم (مثلاً ساخت تسک در حالی که `/tree` هنوز در پرواز است)، سایدبار گاهی نسخهٔ قدیمی درخت را نگه می‌داشت تا `bumpTree` بعدی.
+
+**علت ریشه‌ای (Root cause):** `treeFetchPromise` ماژول‌سطح همهٔ فراخوانی‌های هم‌زمان را dedupe می‌کند. اگر `bumpTree` نسخه را بالا ببرد ولی `refresh()` به‌خاطر promise در حال اجرا همان fetch قدیمی را برگرداند، نتیجهٔ resolve مربوط به قبل از mutation است و بدون refetch می‌ماند.
+
+**راه‌حل (Fix):** در شروع fetch، `treeVersion` ذخیره می‌شود؛ در `finally` اگر نسخهٔ فعلی فرق کرده باشد، بعد از خالی‌کردن promise دوباره `refresh()` صداده می‌شود. dedupe برای mount هم‌زمان حفظ می‌شود.
+
+**درس‌آموخته (Lesson):** هر dedupe مبتنی بر promise مشترک باید نسخه/توکن invalidation را با شروع درخواست مقایسه کند؛ وگرنه bump وسط پرواز نتیجه را کهنه می‌گذارد.
+
+---
+
+### #31 — extractLogSection تا انتهای فایل می‌گرفت و heading بعد از Log را قورت می‌داد [FIXED]
+**تاریخ:** 2026-07-12
+**ناحیه:** `server/lib/files.js` (`mergeBodyPreservingLog` / `extractLogSection`)
+**شدت:** Medium
+**علامت (Symptom):** اگر بعد از `## Log` یک heading دیگر (`## Other`) در body بود، با ذخیرهٔ معمولی که Log را از کلاینت نمی‌فرستد، آن بخش به‌اشتباه داخل «بخش Log محفوظ» می‌ماند یا مرز Log نادرست می‌شد.
+
+**علت ریشه‌ای (Root cause):** `extractLogSection` با `/^##\s+Log\b[\s\S]*/m` تا EOF می‌گرفت؛ برخلاف `findLogSectionRange` در `shared/log.js` که تا heading بعدی `##` قطع می‌کند.
+
+**راه‌حل (Fix):** `extractLogSection` از `findLogSectionRange` استفاده می‌کند. تست در `server/__tests__/files.test.js`.
+
+**درس‌آموخته (Lesson):** هر استخراج بخش Markdown باید از همان helper مشترک (`findLogSectionRange`) استفاده کند — regex جدا برای مرز `## Log` ننویس.
+
+---
+
 ### #30 — عنوان فولدر/تسک در درخت پروژه با truncate نامرئی می‌شود [FIXED]
 **تاریخ:** 2026-07-12
 **ناحیه:** `client/src/components/Sidebar/TreeNode.jsx`

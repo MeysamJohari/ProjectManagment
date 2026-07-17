@@ -115,19 +115,6 @@ export function DetailPanel({ path }) {
     );
   }
 
-  if (error) {
-    return (
-      <Card>
-        <EmptyState
-          icon="fileText"
-          title="بارگذاری تسک ناموفق بود"
-          description={error.message}
-          action={<Button variant="secondary" onClick={reload}>تلاش دوباره</Button>}
-        />
-      </Card>
-    );
-  }
-
   const isCurrent = currents.some((c) => c.path === path);
 
   const handleFmChange = (next, dirty) => {

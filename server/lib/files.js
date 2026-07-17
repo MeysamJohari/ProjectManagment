@@ -9,13 +9,13 @@ const NOW = () => new Date().toISOString();
 
 /** Extract the `## Log` section from a body string (append-only server section). */
 function extractLogSection(body) {
-  if (!body) return '';
-  const m = body.match(/^##\s+Log\b[\s\S]*/m);
-  return m ? m[0].trimEnd() : '';
+  const range = findLogSectionRange(body);
+  if (!range) return '';
+  return body.slice(range.start, range.end).trimEnd();
 }
 
 /** Merge edited body with the preserved Log section from the existing file. */
-function mergeBodyPreservingLog(newBody, existingBody) {
+export function mergeBodyPreservingLog(newBody, existingBody) {
   // Client sent an explicit Log section — use as-is (user may have edited/deleted lines).
   if (/^##\s+Log\b/m.test(newBody ?? '')) {
     return (newBody ?? '').trimEnd();

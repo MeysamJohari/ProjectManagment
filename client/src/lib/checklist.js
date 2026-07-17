@@ -32,12 +32,6 @@ export function parseChecklistFromBody(body) {
   return items;
 }
 
-export function extractChecklistRawText(body) {
-  const range = findChecklistSectionRange(body);
-  if (!range) return '';
-  return body.slice(range.contentStart, range.end).replace(/\s+$/, '');
-}
-
 /** Remove checklist section from body (keeps Log and other sections). */
 export function stripChecklistFromBody(body) {
   const range = findChecklistSectionRange(body);

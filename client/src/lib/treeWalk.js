@@ -7,6 +7,13 @@ export function walkTreeNodes(nodes, visitor) {
   }
 }
 
+/** Display label for a tree node (inbox / project / task). */
+export function nodeLabel(node) {
+  if (!node) return '';
+  if (node.type === 'inbox') return 'صندوق ورودی';
+  return node.meta?.title || node.name;
+}
+
 /**
  * First path segment = root project folder (or inbox).
  * Returns { rootPath, rootTitle } using top-level tree node meta when available.
@@ -24,53 +31,6 @@ export function resolveRootProject(taskPath, tree) {
     if (root?.type === 'inbox') rootTitle = 'صندوق ورودی';
   }
   return { rootPath, rootTitle };
-}
-
-/** All project/inbox folder nodes (not nested task files). */
-export function collectProjects(tree) {
-  const out = [];
-  walkTreeNodes(tree, (n) => {
-    if (n.type === 'project' || n.type === 'inbox') {
-      let taskCount = 0;
-      let activeCount = 0;
-      let doneCount = 0;
-      const tasks = [];
-      walkTreeNodes(n.children || [], (c) => {
-        if (c.type === 'task') {
-          taskCount += 1;
-          const st = c.meta?.status;
-          if (st === 'active') activeCount += 1;
-          if (st === 'done') doneCount += 1;
-          tasks.push(c);
-        }
-      });
-      out.push({
-        path: n.path,
-        name: n.name,
-        title: n.meta?.title || n.name,
-        status: n.meta?.status,
-        last_note: n.meta?.last_note || '',
-        taskCount,
-        activeCount,
-        doneCount,
-        tasks,
-      });
-    }
-  });
-  return out;
-}
-
-/**
- * Pick a focusable task under a project: preferred active → non-done → any.
- */
-export function pickFocusTask(project) {
-  const tasks = project?.tasks || [];
-  if (!tasks.length) return null;
-  const active = tasks.find((t) => t.meta?.status === 'active');
-  if (active) return active;
-  const open = tasks.find((t) => t.meta?.status !== 'done');
-  if (open) return open;
-  return tasks[0];
 }
 
 /** All task nodes flattened (richer fields for Tasks catalog / palette). */
@@ -98,15 +58,20 @@ export function collectTasks(tree) {
   return out;
 }
 
-/** Unique tags across all tasks, sorted. */
-export function collectAllTags(tree) {
+/** Unique tags from a flat task list, sorted. */
+export function collectTagsFromTasks(tasks) {
   const set = new Set();
-  for (const t of collectTasks(tree)) {
-    for (const tag of t.tags) {
+  for (const t of tasks || []) {
+    for (const tag of t.tags || []) {
       if (tag) set.add(tag);
     }
   }
   return [...set].sort((a, b) => a.localeCompare(b, 'fa'));
+}
+
+/** Unique tags across all tasks in a tree, sorted. */
+export function collectAllTags(tree) {
+  return collectTagsFromTasks(collectTasks(tree));
 }
 
 /** Filter tree nodes by tag (returns shallow copy with filtered children). */

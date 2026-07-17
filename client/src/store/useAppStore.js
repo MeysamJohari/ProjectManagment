@@ -20,22 +20,25 @@ function persistCollapsed(v) {
 }
 
 /**
- * Global app state (UI navigation + current-focus banner).
- * Tree/item data lives in the hooks (with their own local cache), but
- * navigation + the persistent "currently working on" banner belong here so
- * they survive view switches. `currents` holds up to 4 focused tasks.
+ * Global app state (UI navigation + current-focus banner + shared data caches).
+ * Tree/currents live here so multiple consumers share one fetch path.
  */
 export const useAppStore = create((set, get) => ({
-  view: 'today', // 'today' | 'projects'
+  view: 'today', // 'today' | 'projects' | 'board' | 'insights'
   selectedPath: null, // currently open item in the detail panel
   currents: [], // up to 4 × { path, frontmatter, since } — is_current tasks
-  current: null, // currents[0] | null — backward-compat primary focus
   toasts: [], // [{ id, type, message }]
   treeVersion: 0,
   expandedTreePaths: ['_inbox'],
   sidebarOpen: false,
   sidebarCollapsed: loadCollapsed(), // desktop rail collapse
   paletteOpen: false, // command palette (Ctrl+K)
+
+  // Shared tree cache (populated by useTree)
+  tree: null,
+  treeLoading: true,
+  treeError: null,
+  treeHasLoaded: false,
 
   setView: (view) => set({ view }),
   select: (path) => {
@@ -46,12 +49,7 @@ export const useAppStore = create((set, get) => ({
   },
   setCurrents: (currents) => {
     const list = Array.isArray(currents) ? currents : [];
-    set({ currents: list, current: list[0] || null });
-  },
-  /** @deprecated Prefer setCurrents — kept for call sites that still pass a single current. */
-  setCurrent: (current) => {
-    if (!current) set({ currents: [], current: null });
-    else set({ currents: [current], current });
+    set({ currents: list });
   },
   pushToast: (type, message) => {
     const id = Math.random().toString(36).slice(2);
@@ -62,6 +60,8 @@ export const useAppStore = create((set, get) => ({
   },
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
   bumpTree: () => set((s) => ({ treeVersion: s.treeVersion + 1 })),
+
+  setTreeState: (partial) => set(partial),
 
   toggleTreeExpanded: (path) =>
     set((s) => {
@@ -81,14 +81,9 @@ export const useAppStore = create((set, get) => ({
       return { expandedTreePaths: [...next] };
     }),
 
-  openSidebar: () => set({ sidebarOpen: true }),
   closeSidebar: () => set({ sidebarOpen: false }),
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
 
-  setSidebarCollapsed: (v) => {
-    persistCollapsed(v);
-    set({ sidebarCollapsed: v });
-  },
   toggleSidebarCollapsed: () =>
     set((s) => {
       const next = !s.sidebarCollapsed;

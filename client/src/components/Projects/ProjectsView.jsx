@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTree } from '../../hooks/useTree.js';
 import { useCurrent } from '../../hooks/useCurrent.js';
 import { useAppStore } from '../../store/useAppStore.js';
-import { collectTasks, collectAllTags } from '../../lib/treeWalk.js';
+import { collectTasks, collectTagsFromTasks } from '../../lib/treeWalk.js';
 import { Card, CardBody } from '../ui/Card.jsx';
 import { Button } from '../ui/Button.jsx';
 import { Select } from '../ui/Input.jsx';
@@ -85,7 +85,7 @@ function TasksCatalog({ onOpen }) {
     });
   }, [tree]);
 
-  const allTags = useMemo(() => (tree ? collectAllTags(tree) : []), [tree]);
+  const allTags = useMemo(() => collectTagsFromTasks(tasks), [tasks]);
 
   const filteredTasks = useMemo(() => {
     return tasks.filter((t) => {

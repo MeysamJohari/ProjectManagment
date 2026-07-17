@@ -48,6 +48,13 @@ export function toRelPath(absPath) {
   return path.relative(dataDir, absPath).replace(/\\/g, '/');
 }
 
+/** Normalize a relative path to POSIX form without leading/trailing slashes. */
+export function normalizeRelPath(relPath) {
+  return String(relPath || '')
+    .replace(/\\/g, '/')
+    .replace(/^\/+|\/+$/g, '');
+}
+
 /** Ensure a directory exists (recursive). */
 export function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true });

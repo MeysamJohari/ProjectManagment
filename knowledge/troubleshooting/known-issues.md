@@ -27,8 +27,10 @@ Detailed bug reports, root causes, fixes, and lessons live in `../../KNOWN_ISSUE
 - Dev startup should kill previous port processes before starting.
 - Seed/initialization must be idempotent and one-shot.
 - Rename should update frontmatter title, not file/folder path.
-- Avoid `$` with multiline regex for Markdown block boundaries.
+- Avoid `$` with multiline regex for Markdown block boundaries; use `findLogSectionRange` for any Log extract/merge (KNOWN_ISSUES #7, #31).
 - After any server mutation that updates `## Log`, clear client `logDraft` before relying on reloaded `item.body` — otherwise the timeline stays stale (see KNOWN_ISSUES #13).
+- Multiple `useTree` / `useCurrent` consumers must share Zustand cache + fetch dedupe — do not reintroduce per-hook local tree state. If `bumpTree` can fire while a `/tree` fetch is in flight, compare `treeVersion` at start vs end and refetch (KNOWN_ISSUES #32).
+- Call `invalidateTreeCache` only via `autoCommit` (or deliberately once) after disk mutation — do not double-call in the same route handler.
 - Parents with `overflow: auto/hidden` that host neumorphic children need padding ≥ shadow blur — main content ~`--blur` / 24px (#14); nested card lists (BoardView columns, LogTimeline) ~4–12px (`p-3` / `py-3`) (#25).
 - For custom `<select>` icons, disable native select indicator with `appearance: none` (+ `-webkit-appearance`/`-moz-appearance`) to prevent duplicate arrows (see KNOWN_ISSUES #15, #24). When reverting other select styles, do not drop `appearance: none` if a custom chevron remains.
 - Avoid applying `.num` (LTR/isolated) to Persian duration strings like `۴ دقیقه`; keep those spans RTL to prevent bidi reordering (see KNOWN_ISSUES #16).

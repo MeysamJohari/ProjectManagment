@@ -32,7 +32,7 @@ Run from the project root:
 - `AGENT.md` - legacy detailed project memory
 - `KNOWN_ISSUES.md` - detailed bug/root-cause log
 - `personal-pm-build-plan-v2.md` - build plan
-- `pm-ui-kit.md` - full UI kit
+
 
 ## Agent Rules
 

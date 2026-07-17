@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { getDataDir } from './paths.js';
+import { getDataDir, normalizeRelPath } from './paths.js';
 
 const ORDER_FILE = '.tree-order.json';
 
@@ -27,7 +27,7 @@ export async function writeTreeOrder(order) {
  * @param {string[]} orderedPaths - full relative paths of project folders in desired order
  */
 export async function setFolderOrder(parentPath, orderedPaths) {
-  const key = String(parentPath || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+  const key = normalizeRelPath(parentPath);
   const names = orderedPaths.map((p) => path.basename(String(p).replace(/\\/g, '/')));
 
   const order = await readTreeOrder();

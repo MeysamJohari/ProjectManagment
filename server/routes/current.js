@@ -17,7 +17,7 @@ async function toCurrentEntry(node) {
   const item = await readItem(node.path);
   return {
     path: node.path,
-    frontmatter: node.meta,
+    frontmatter: item?.frontmatter || node.meta,
     since: openSessionSince(item?.body || ''),
   };
 }
@@ -34,7 +34,6 @@ async function listCurrents(tree) {
 function currentsResponse(currents) {
   return {
     currents,
-    // Backward-compat: first focused task (or null).
     current: currents[0] || null,
   };
 }
@@ -43,7 +42,7 @@ async function clearOneFocus(previous, { stop_note, work, status, skip_log }) {
   if (skip_log) {
     await appendToLog(previous, [focusStopLine('')]);
     await patchFrontmatter(previous, { is_current: false });
-    autoCommit(`focus cleared without log (${toRelPath(resolveDataPath(previous))})`);
+    autoCommit(`focus cleared without log (${toRelPath(resolveDataPath(previous))})`, previous);
     return { skippedLog: true };
   }
 
@@ -86,11 +85,10 @@ async function clearOneFocus(previous, { stop_note, work, status, skip_log }) {
   }
 
   await patchFrontmatter(previous, { is_current: false });
-  autoCommit(`focus cleared (${toRelPath(resolveDataPath(previous))})`);
+  autoCommit(`focus cleared (${toRelPath(resolveDataPath(previous))})`, previous);
   return { skippedLog: false };
 }
 
-// ── GET /api/current ────────────────────────────────────────────────────
 currentRouter.get('/current', async (_req, res) => {
   try {
     const { tree } = await buildTree();
@@ -102,13 +100,6 @@ currentRouter.get('/current', async (_req, res) => {
   }
 });
 
-// ── PUT /api/current ────────────────────────────────────────────────────
-// Body: { path?, clear?, stop_note?, work?, status?, skip_log? }
-//
-// Add focus:   { path } — additive; does not stop other focuses.
-//              Rejects with 400 if already at MAX_CURRENT_FOCUS.
-// Clear focus: { clear: true, path } preferred; legacy omit path when only one focused.
-//              stop_note required unless skip_log.
 currentRouter.put('/current', async (req, res) => {
   const { path: targetPath, clear, stop_note, work, status, skip_log } = req.body || {};
 
@@ -116,15 +107,14 @@ currentRouter.put('/current', async (req, res) => {
     const { tree } = await buildTree();
     const currentNodes = walkTasks(tree, (meta) => meta.is_current === true);
     const currentPaths = currentNodes.map((n) => n.path);
+    const currentsBefore = await listCurrents(tree);
 
-    // ── Clear focus ─────────────────────────────────────────────────────
     if (clear === true || !targetPath) {
       let previous = null;
 
       if (targetPath) {
         if (!currentPaths.includes(targetPath)) {
-          const currents = await listCurrents(tree);
-          return res.json({ previous: null, ...currentsResponse(currents) });
+          return res.json({ previous: null, ...currentsResponse(currentsBefore) });
         }
         previous = targetPath;
       } else if (currentPaths.length === 0) {
@@ -141,8 +131,7 @@ currentRouter.put('/current', async (req, res) => {
 
       try {
         const result = await clearOneFocus(previous, { stop_note, work, status, skip_log });
-        const { tree: t2 } = await buildTree();
-        const currents = await listCurrents(t2);
+        const currents = currentsBefore.filter((c) => c.path !== previous);
         return res.json({ previous, ...result, ...currentsResponse(currents) });
       } catch (err) {
         if (err.code === 'E_STOP_NOTE') {
@@ -156,15 +145,13 @@ currentRouter.put('/current', async (req, res) => {
       }
     }
 
-    // ── Add focus to targetPath (additive; does not stop others) ─────────
     const targetAbs = resolveDataPath(targetPath);
     if (!existsSync(targetAbs)) {
       return res.status(404).json({ error: 'Not found', path: targetPath });
     }
 
     if (currentPaths.includes(targetPath)) {
-      const currents = await listCurrents(tree);
-      return res.json({ previous: null, ...currentsResponse(currents) });
+      return res.json({ previous: null, ...currentsResponse(currentsBefore) });
     }
 
     if (currentPaths.length >= MAX_CURRENT_FOCUS) {
@@ -179,10 +166,9 @@ currentRouter.put('/current', async (req, res) => {
     await patchFrontmatter(targetPath, { is_current: true });
     await appendToLog(targetPath, [focusStartLine()]);
 
-    autoCommit(`focus + ${toRelPath(targetAbs)}`);
-    const { tree: t2 } = await buildTree();
-    const currents = await listCurrents(t2);
-    res.json({ previous: null, ...currentsResponse(currents) });
+    autoCommit(`focus + ${toRelPath(targetAbs)}`, targetPath);
+    const added = await toCurrentEntry({ path: targetPath, meta: {} });
+    res.json({ previous: null, ...currentsResponse([...currentsBefore, added]) });
   } catch (err) {
     if (err.code === 'E_ESCAPE') return res.status(400).json({ error: err.message });
     console.error('[current:put]', err);

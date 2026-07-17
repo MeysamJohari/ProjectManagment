@@ -3,6 +3,9 @@
 // used by the server stats endpoint and the client live timer.
 
 import { parseLogFromBody } from './log.js';
+import { dayKey } from './date.js';
+
+export { dayKey } from './date.js';
 
 /**
  * Build the list of focus sessions from parsed log events.
@@ -73,15 +76,6 @@ export function totalFocusMsFromBody(body, now = Date.now()) {
 export function openSessionSince(body, now = Date.now()) {
   const open = sessionsFromBody(body, now).find((s) => s.open);
   return open ? new Date(open.start).toISOString() : null;
-}
-
-/** Local `YYYY-MM-DD` key for an epoch-ms timestamp. */
-export function dayKey(ts) {
-  const d = new Date(ts);
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
 }
 
 /**

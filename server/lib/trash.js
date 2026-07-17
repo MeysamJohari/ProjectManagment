@@ -1,26 +1,9 @@
 import fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { resolveDataPath, toRelPath, ensureDir } from './paths.js';
+import { resolveDataPath } from './paths.js';
 
 export const TRASH_RETENTION_DAYS = 10;
-
-/** ISO timestamp safe for filenames (colons/dots → dashes). */
-export function trashStamp() {
-  return new Date().toISOString().replace(/[:.]/g, '-');
-}
-
-/** Move a file or directory into DATA_DIR/.trash/{stamp}-{basename}. */
-export async function moveToTrash(absPath) {
-  const dataDir = resolveDataPath('.');
-  const trashDir = path.join(dataDir, '.trash');
-  ensureDir(trashDir);
-
-  const stamp = trashStamp();
-  const dest = path.join(trashDir, `${stamp}-${path.basename(absPath)}`);
-  await fs.rename(absPath, dest);
-  return toRelPath(dest);
-}
 
 /**
  * Parse the deletion timestamp embedded in a trash entry name.

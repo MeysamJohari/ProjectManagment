@@ -3,7 +3,6 @@
 // and aggregates them into the numbers the Insights dashboard needs.
 
 import { buildTree, walkTasks } from './tree.js';
-import { readItem } from './files.js';
 import { parseLogFromBody } from '../../shared/log.js';
 import { computeSessions, dayKey } from '../../shared/duration.js';
 
@@ -92,16 +91,10 @@ export async function computeStats({ days = 30, from, to, now = Date.now() } = {
     ? Date.parse(from)
     : startOfDay(rangeEnd) - (Math.max(1, days) - 1) * DAY_MS;
 
-  const { tree } = await buildTree();
+  // Single scan with bodies — avoids buildTree meta-read + per-task readItem.
+  const { tree } = await buildTree({ includeBodies: true });
   const projectTitles = buildProjectTitles(tree);
   const taskNodes = walkTasks(tree, () => true);
-
-  const items = await Promise.all(
-    taskNodes.map(async (n) => {
-      const item = await readItem(n.path);
-      return { node: n, item };
-    })
-  );
 
   const perDay = new Map();
   const perProject = new Map();
@@ -123,8 +116,8 @@ export async function computeStats({ days = 30, from, to, now = Date.now() } = {
   const estimate = { estimatedMinutes: 0, actualMinutes: 0, taskCount: 0 };
   const titleOf = new Map();
 
-  for (const { node, item } of items) {
-    const fm = item?.frontmatter || node.meta || {};
+  for (const node of taskNodes) {
+    const fm = node.meta || {};
     const path = node.path;
     const title = fm.title || path;
     titleOf.set(path, title);
@@ -146,7 +139,7 @@ export async function computeStats({ days = 30, from, to, now = Date.now() } = {
       activityDays.add(dayKey(Date.parse(fm.completed_at)));
     }
 
-    const events = parseLogFromBody(item?.body || '');
+    const events = parseLogFromBody(node.body || '');
 
     for (const ev of events) {
       const evTs = Date.parse(ev?.timestamp);

@@ -5,7 +5,6 @@ import { Button } from '../ui/Button.jsx';
 import {
   parseChecklistFromBody,
   checklistProgress,
-  serializeChecklistLines,
 } from '../../lib/checklist.js';
 import { toFa } from '../../lib/format.js';
 
@@ -118,5 +117,3 @@ export function ChecklistEditor({ body, items: controlledItems, onChange, onAuto
     </div>
   );
 }
-
-export { serializeChecklistLines };

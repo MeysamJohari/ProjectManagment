@@ -3,9 +3,9 @@
 // (StatusBadge, timeline dots, log modal chips). Never hardcode soft-*.
 
 export const STATUS = {
-  active: { label: 'فعال', badge: 'soft-blue' },
+  active: { label: 'فعال', badge: 'soft-green' },
   paused: { label: 'متوقف', badge: 'soft-orange' },
-  done: { label: 'انجام‌شده', badge: 'soft-green' },
+  done: { label: 'انجام‌شده', badge: 'soft-purple' },
   backlog: { label: 'بک‌لاگ', badge: 'soft-slate' },
 };
 
@@ -46,13 +46,10 @@ export const DUE_TONE_BADGE = {
 /** Rotating colors for tag chips (FrontmatterEditor + TaskCard). */
 export const TAG_BADGE_COLORS = ['soft-purple', 'soft-blue', 'soft-green', 'soft-orange'];
 
-export const RECURRENCE_OPTIONS = [
-  { value: '', label: 'بدون تکرار' },
-  { value: 'weekly', label: 'هفتگی' },
-  { value: 'monthly', label: 'ماهانه' },
-];
-
 export const STOP_NOTE_MIN = 10;
+
+/** Inbox folder path (relative to DATA_DIR). */
+export const INBOX_PATH = '_inbox';
 
 export const VIEWS = {
   today: 'امروز',

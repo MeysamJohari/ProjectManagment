@@ -57,21 +57,6 @@ export function loadPersianDatepicker() {
   return loadPromise;
 }
 
-/** Convert Gregorian YYYY-MM-DD → unix ms via persian-date (when loaded). */
-export function gregorianToUnix(yyyyMmDd) {
-  if (!yyyyMmDd || !window.persianDate) return null;
-  const m = String(yyyyMmDd).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m) return null;
-  const d = new window.persianDate([
-    Number(m[1]),
-    Number(m[2]),
-    Number(m[3]),
-  ]).toCalendar('gregorian');
-  // Input is already gregorian — construct from Date
-  const date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  return date.getTime();
-}
-
 export function unixToGregorianYmd(unix) {
   if (unix == null) return '';
   const d = new Date(Number(unix));

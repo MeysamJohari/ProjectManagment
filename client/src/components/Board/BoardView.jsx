@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTree } from '../../hooks/useTree.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { api } from '../../api/client.js';
@@ -19,14 +19,18 @@ export function BoardView() {
   const [dragPath, setDragPath] = useState(null);
   const [overColumn, setOverColumn] = useState(null);
 
-  const tasks = tree ? collectTasks(tree) : [];
+  const tasks = useMemo(() => (tree ? collectTasks(tree) : []), [tree]);
 
-  const columns = COLUMN_ORDER.map((status) => ({
-    status,
-    label: STATUS[status]?.label || status,
-    badge: STATUS[status]?.badge || 'soft-slate',
-    tasks: tasks.filter((t) => (t.status || 'backlog') === status),
-  }));
+  const columns = useMemo(
+    () =>
+      COLUMN_ORDER.map((status) => ({
+        status,
+        label: STATUS[status]?.label || status,
+        badge: STATUS[status]?.badge || 'soft-slate',
+        tasks: tasks.filter((t) => (t.status || 'backlog') === status),
+      })),
+    [tasks]
+  );
 
   const moveToStatus = useCallback(
     async (path, newStatus, oldStatus) => {

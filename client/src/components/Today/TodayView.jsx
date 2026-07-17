@@ -9,10 +9,9 @@ import { Skeleton, EmptyState } from '../ui/Feedback.jsx';
 import { Icon } from '../ui/Icon.jsx';
 import { LiveClock } from '../ui/LiveClock.jsx';
 import { PomodoroCard } from './PomodoroCard.jsx';
-import { toFa, dueLabel, slugify } from '../../lib/format.js';
-import { DUE_TONE_BADGE } from '../../lib/constants.js';
-
-const INBOX_PATH = '_inbox';
+import { toFa, dueLabel } from '../../lib/format.js';
+import { DUE_TONE_BADGE, INBOX_PATH } from '../../lib/constants.js';
+import { createInboxTask } from '../../lib/createInboxTask.js';
 
 export function TodayView() {
   const { currents, overdue, today, upcoming, loading, refresh } = useToday();
@@ -49,13 +48,7 @@ export function TodayView() {
         setView('projects');
         select(created?.path || null);
       } else {
-        const slug = slugify(t);
-        const path = `${INBOX_PATH}/task-${slug}.md`;
-        await api.createItem({
-          path,
-          frontmatter: { title: t, type: 'task', status: 'backlog', priority: 'normal' },
-          body: '',
-        });
+        const { path } = await createInboxTask(api, t);
         pushToast('success', 'تسک ساخته شد.');
         useAppStore.getState().expandTreePaths([INBOX_PATH]);
         bumpTree();

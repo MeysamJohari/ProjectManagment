@@ -3,21 +3,11 @@ import fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import matter from 'gray-matter';
-import { resolveDataPath, toRelPath, ensureDir } from '../lib/paths.js';
+import { resolveDataPath, toRelPath, ensureDir, normalizeRelPath } from '../lib/paths.js';
 import { autoCommit } from '../lib/backup.js';
+import { slugifyFolderName } from '../../shared/slug.js';
 
 export const projectRouter = Router();
-
-function slugifyFolderName(text) {
-  const slug = String(text || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[\u0600-\u06FF\s]+/g, '-')
-    .replace(/[^\w-]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-  return slug || `project-${Date.now()}`;
-}
 
 // ── POST /api/project ───────────────────────────────────────────────────
 // Create a project folder with a `_project.md` manifest.
@@ -29,9 +19,7 @@ projectRouter.post('/project', async (req, res) => {
   }
 
   const cleanTitle = String(title).trim();
-  const parent = String(parentPath || '')
-    .replace(/\\/g, '/')
-    .replace(/^\/+|\/+$/g, '');
+  const parent = normalizeRelPath(parentPath);
 
   if (parent === '_inbox' || parent.startsWith('_inbox/')) {
     return res.status(400).json({
@@ -63,7 +51,7 @@ projectRouter.post('/project', async (req, res) => {
     });
     await fs.writeFile(projectFile, content, 'utf8');
 
-    autoCommit(`${toRelPath(projectFile)} created`);
+    autoCommit(`${toRelPath(projectFile)} created`, toRelPath(projectFile));
     res.status(201).json({
       path: toRelPath(folderAbs),
       title: cleanTitle,
@@ -81,7 +69,7 @@ projectRouter.delete('/project', async (req, res) => {
   const { path: relPath } = req.query;
   if (!relPath) return res.status(400).json({ error: 'Missing "path" query param' });
 
-  const cleaned = String(relPath).replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+  const cleaned = normalizeRelPath(relPath);
   if (!cleaned || cleaned === '_inbox' || cleaned.startsWith('_inbox/')) {
     return res.status(400).json({
       error: 'Cannot delete inbox',
@@ -99,7 +87,7 @@ projectRouter.delete('/project', async (req, res) => {
     }
 
     await fs.rm(abs, { recursive: true, force: true });
-    autoCommit(`${cleaned} deleted`);
+    autoCommit(`${cleaned} deleted`, cleaned);
     res.json({ ok: true });
   } catch (err) {
     if (err.code === 'E_ESCAPE') return res.status(400).json({ error: err.message });

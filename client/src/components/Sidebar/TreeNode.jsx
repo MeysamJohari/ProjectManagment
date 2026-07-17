@@ -3,6 +3,7 @@ import { StatusBadge } from '../ui/Badge.jsx';
 import { Icon } from '../ui/Icon.jsx';
 import { Button } from '../ui/Button.jsx';
 import { useAppStore } from '../../store/useAppStore.js';
+import { nodeLabel } from '../../lib/treeWalk.js';
 
 const DRAG_MIME = 'application/x-pm-item';
 
@@ -21,12 +22,6 @@ function parseDragPayload(e) {
   }
   if (raw && !raw.startsWith('{')) return { kind: 'task', path: raw, parentPath: '' };
   return null;
-}
-
-function nodeLabel(node) {
-  if (!node) return '';
-  if (node.type === 'inbox') return 'صندوق ورودی';
-  return node.meta?.title || node.name;
 }
 
 /** Root / mid / deep project folders — distinct accent so hierarchy is glanceable. */
@@ -54,7 +49,7 @@ export function TreeNode({
   const isFolder = node.type !== 'task';
   const isInbox = node.type === 'inbox';
   const isProject = node.type === 'project';
-  const expandedTreePaths = useAppStore((s) => s.expandedTreePaths);
+  const isExpanded = useAppStore((s) => s.expandedTreePaths.includes(node.path));
   const toggleTreeExpanded = useAppStore((s) => s.toggleTreeExpanded);
   const expandTreePaths = useAppStore((s) => s.expandTreePaths);
   const [adding, setAdding] = useState(false);
@@ -69,7 +64,6 @@ export function TreeNode({
   const selected = node.path === selectedPath;
   const containsSelected =
     selectedPath && (selectedPath === node.path || selectedPath.startsWith(`${node.path}/`));
-  const isExpanded = expandedTreePaths.includes(node.path);
   const effectivelyOpen = isExpanded || containsSelected;
   const label = nodeLabel(node);
   const padInline = { paddingInlineStart: `${depth * 24 + 12}px` };

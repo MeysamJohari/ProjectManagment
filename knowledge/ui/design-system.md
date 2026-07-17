@@ -28,10 +28,6 @@ Neumorphic Dashboard UI skill: `~/.agents/skills/neumorphic-dashboard-ui/`
 
 
 
-Legacy PM UI Kit (`pm-ui-kit.md`) is superseded for visual design.
-
-
-
 # Principles
 
 
@@ -137,8 +133,7 @@ Legacy PM UI Kit (`pm-ui-kit.md`) is superseded for visual design.
 
 # Agent Notes
 
-
-
-Read the skill's `tokens.md`, `primitives.md`, and `components.md` before visual changes. Never use `border` + white card fills on neu surfaces.
+- `pm-ui-kit.md` (v2.0) is updated to align with neumorphic system — use it for project-specific component patterns (tree, timeline, modal, toast).
+- Read the skill's `tokens.md`, `primitives.md`, and `components.md` before visual changes. Never use `border` + white card fills on neu surfaces.
 
 

@@ -20,7 +20,7 @@
 
 ## ۰. وضعیت فعلی
 
-**آخرین به‌روزرسانی:** 2026-07-12 — Insights `DistributionBars`: مدت‌زمان فقط ساعت+دقیقه (`formatDurationFa(..., { maxUnit: 'hours' })`)، بدون تبدیل به روز.
+**آخرین به‌روزرسانی:** 2026-07-12 — follow-up بهینه‌سازی: حذف قطعی `PauseNoteModal`؛ refetch پس از bump وسط fetch در `useTree`؛ حذف `invalidateTreeCache` تکراری در `current.js`.
 
 | فاز | وضعیت | توضیح |
 |-----|-------|-------|
@@ -39,7 +39,7 @@
 ابزار **local-first** مدیریت پروژه‌ی شخصی. داده فایل‌های `.md` با YAML frontmatter روی دیسک است — بدون دیتابیس، بدون cloud. معماری دو-سرویسی (Express + React) برای مهاجرت آینده به cloud/mobile آماده است.
 
 - پلن کامل: [`personal-pm-build-plan-v2.md`](./personal-pm-build-plan-v2.md)
-- سیستم طراحی: Neumorphic Dashboard UI — [`knowledge/ui/design-system.md`](./knowledge/ui/design-system.md) (legacy: [`pm-ui-kit.md`](./pm-ui-kit.md))
+- سیستم طراحی: Neumorphic Dashboard UI — [`knowledge/ui/design-system.md`](./knowledge/ui/design-system.md)
 
 **Scope این کار:** Phase 0 + 1 + 2 (نسخه‌ی کاربردی کامل روزمره). Phase 3 و 4 ساخته نشدند (طبق پلن، هر فاز جدا).
 
@@ -56,7 +56,7 @@ ProjectManagment/
 ├── knowledge/                  ✅ OKF: overview, architecture, decisions, credentials, troubleshooting, ui
 ├── KNOWN_ISSUES.md             ✅ ثبت باگ‌ها + علت ریشه‌ای + درس‌آموخته‌ها (بعد از هر تغییر آپدیت شود)
 ├── personal-pm-build-plan-v2.md ✅ (موجود از قبل)
-├── pm-ui-kit.md                ✅ (موجود از قبل)
+
 ├── package.json                ✅ روت: concurrently + اسکریپت dev/build/start
 ├── .env                        ✅ DATA_DIR=./data, PORT=4001, توکن‌ها
 ├── .env.example                ✅
@@ -70,18 +70,19 @@ ProjectManagment/
 │   └── .git/                   ⬜ (گیت‌ریپوی محلی backup، توسط ensureRepo)
 │
 ├── server/                     ✅ کامل
-│   ├── package.json            ✅ express, gray-matter, cors, dotenv, morgan, nanoid, simple-git
+│   ├── package.json            ✅ express, gray-matter, cors, dotenv, morgan, simple-git
 │   ├── index.js                ✅ bootstrap (dirs, seed, git) + express app + routers
 │   ├── middleware/auth.js      ✅ Bearer token، pass-through تا ENFORCE_AUTH=true
 │   ├── lib/
-│   │   ├── paths.js            ✅ getDataDir / resolveDataPath (anti-traversal) / ensureDir / toRelPath
-│   │   ├── files.js            ✅ readItem / writeItem / patchFrontmatter / appendToLog / clearItemLog
+│   │   ├── paths.js            ✅ getDataDir / resolveDataPath / normalizeRelPath / ensureDir / toRelPath
+│   │   ├── files.js            ✅ readItem / writeItem / mergeBodyPreservingLog / appendToLog / clearItemLog
 │   │   ├── log.js              ✅ re-export shared/log (+ replaceLogLineAt / clearLogSectionContent)
-│   │   ├── tree.js             ✅ buildTree + scanDir + walkTasks + folder order
+│   │   ├── tree.js             ✅ buildTree (کش + invalidate) + includeBodies برای stats + walkTasks
 │   │   ├── treeOrder.js        ✅ read/write `.tree-order.json` برای ترتیب فولدرها
-│   │   ├── stats.js            ✅ computeStats (perDay/project/tag/task + streak…)
-│   │   ├── trash.js            ✅ purge legacy `.trash/` (۱۰ روز)
-│   │   └── backup.js           ✅ ensureRepo (git init) + autoCommit (fire-and-forget)
+│   │   ├── stats.js            ✅ computeStats (یک‌بار scan با body؛ بدون readItem تکراری)
+│   │   ├── trash.js            ✅ purge legacy `.trash/` (۱۰ روز؛ moveToTrash حذف شد)
+│   │   └── backup.js           ✅ ensureRepo + autoCommit (scoped paths + invalidateTreeCache)
+│   ├── __tests__/              ✅ files.test.js (mergeBodyPreservingLog)
 │   └── routes/
 │       ├── ping.js             ✅ GET /api/ping
 │       ├── tree.js             ✅ GET /api/tree
@@ -92,39 +93,25 @@ ProjectManagment/
 │       └── project.js          ✅ POST|DELETE /api/project
 │
 └── client/                     ✅ کامل (Neumorphic UI)
-    ├── package.json            ✅ react, react-dom, zustand, @uiw/react-md-editor, vite, tailwindcss@4, @tailwindcss/vite
+    ├── package.json            ✅ react, react-dom, zustand, vite, tailwindcss@4, @tailwindcss/vite
     ├── public/vendor/persian-datepicker/ ✅ jquery + persian-date + persian-datepicker (Jalali UI)
     ├── vite.config.js          ✅ proxy /api → :4001، loadEnv از روت، tailwindcss() plugin
-    ├── index.html              ✅ lang="fa" dir="rtl" + Vazirmatn + JetBrains Mono + Font Awesome 6 + flash script
-    └── src/
-        ├── main.jsx            ✅
-        ├── App.jsx             ✅ ToastHost + AppShell + Today/Board/Insights/Projects
-        ├── index.css           ✅ imports neu-tokens/theme/components + scrollbar + react-md-editor neumorphic
-        ├── styles/
-        │   ├── neu-tokens.css  ✅ @theme Tailwind v4 + :root CSS variables
-        │   ├── neu-theme.css   ✅ [data-theme="dark"] overrides + theme-toggle icons
-        │   └── neu-components.css ✅ neu-convex/concave/flat/btn + btn/badge/modal/tree/timeline
-        ├── api/client.js       ✅ request + ApiError + api.{… resetStats, clearCurrent skip_log …}
-        ├── lib/
-        │   ├── constants.js    ✅ STATUS/statusBadge/PRIORITY/DUE_TONE_BADGE/TAG_BADGE_COLORS + OPTIONS + STOP_NOTE_MIN + VIEWS (focus cap → `@shared/focus.js`)
-        │   ├── format.js       ✅ toFa / formatDateTime / parseLog / replaceLogLineAt / …
-        │   ├── persianDatepicker.js ✅ lazy-load vendor Jalali picker
-        │   ├── treeWalk.js     ✅ collectProjects / pickFocusTask / collectTasks / tags / search
-        │   ├── theme.js        ✅ light/dark — localStorage `pm-theme` + `data-theme` روی `<html>`
-        │   └── sidebarLayout.js ✅ SIDEBAR_DESKTOP_VW (21) / SIDEBAR_MOBILE_VW (80)
-        ├── store/
-        │   └── useAppStore.js  ✅ zustand
-        ├── hooks/              ✅ useTree, useItem, useToday, useCurrent, useStats, useTheme, useMediaQuery
-        ├── components/
-        │   ├── ui/             ✅ Button, Card, Badge, Input, Modal, Toast, Feedback, Icon, JalaliDatePicker
-        │   ├── layout/         ✅ AppShell, Sidebar, TopBar (+ theme-toggle), CurrentBanner
-        │   ├── Sidebar/        ✅ ProjectTree + TreeNode
-        │   ├── Detail/         ✅ DetailPanel + FrontmatterEditor + focus/log modals + LogTimeline + …
-        │   ├── Projects/       ✅ ProjectsView — کاتالوگ تسک‌ها (برچسب «تسک‌ها») + DetailPanel
-        │   ├── Insights/       ✅ InsightsView + ریست آمار
-        │   ├── Board/          ✅ BoardView
-        │   └── Today/          ✅ TodayView
+    ├── App.jsx                 ✅ lazy views + Suspense؛ useCurrent یک‌بار برای banner
+    ├── store/useAppStore.js    ✅ view/select/currents + tree cache + expandedTreePaths + sidebar/palette
+    ├── hooks/useTree.js        ✅ کش Zustand + dedupe fetch؛ refetch اگر bumpTree وسط پرواز رخ دهد (#32)
+    ├── hooks/useCurrent.js     ✅ dedupe /current؛ بدون switchFocus
+    ├── hooks/useNow.js         ✅ تایمر ۱ثانیهٔ مشترک بین LiveClockها
+    ├── lib/currents.js         ✅ normalizeCurrents
+    ├── lib/createInboxTask.js  ✅ ساخت تسک inbox مشترک
+    ├── lib/constants.js        ✅ STATUS/PRIORITY + INBOX_PATH + VIEWS + POMODORO
+    ├── lib/treeWalk.js         ✅ collectTasks / nodeLabel / collectTagsFromTasks
+    ├── lib/format.js           ✅ Jalali + dueLabel؛ dayKey/dueDaysDiff/slugify از @shared
+    └── components/…            ✅ layout / Sidebar / Today / Board / Insights / Detail / CommandPalette
+    ├── index.html              ✅ lang="fa" dir="rtl" + Vazirmatn + JetBrains Mono + Font Awesome 6
+    └── src/                    ✅ main, styles/neu-*, api/client, hooks, components (جزئیات بالا)
 ```
+
+> **shared/** (ریشه): `log.js`, `duration.js`, `focus.js`, `date.js` (`dayKey`, `dueDaysDiff`), `slug.js`, `__tests__/`. روت `npm test` = shared + `server/__tests__/`.
 
 ---
 
@@ -356,7 +343,7 @@ Phase 2 کامل است. موارد زیر برای فازهای بعدی:
 
 - **AutoResizeTextarea برای `last_note`:** فیلد «یادداشت زمینه» با `scrollHeight` رشد می‌کند؛ `resize-none overflow-hidden` تا متن کامل دیده شود.
 - **Folder reorder در سایدبار:** فولدرهای `type: project` draggable هستند؛ drop روی فولدر هم‌سطح → `POST /api/reorder` → `data/.tree-order.json`. `_inbox` ثابت در بالا و غیرقابل جابجایی.
-- **مارک‌داون body — UX فارسی:** `@uiw/react-md-editor` با CSS سفارشی `.pm-markdown-editor` — line-height 2، فاصله پارagraph/list، blockquote RTL، preview RTL. باگ save: `writeItem` اکنون `mergeBodyPreservingLog` می‌زند (قبلاً `existingBody` همیشه بر body جدید غلبه می‌کرد).
+- **مارک‌داون body:** ادیتور `@uiw/react-md-editor` حذف شد (فاز بهینه‌سازی). `writeItem` با `mergeBodyPreservingLog` + `findLogSectionRange` لاگ را حفظ می‌کند.
 - **حذف permanent:** `DELETE /api/item` → `fs.unlink`؛ `DELETE /api/project` → `fs.rm`. UI دیگر «سطل بازیافت» نشان نمی‌دهد.
 - **Seed یک‌بار:** `data/.seed-done` marker — حتی با inbox خالی، تسک‌های نمونه (welcome + بیمه) دوباره ساخته نمی‌شوند. علت کامل در `KNOWN_ISSUES.md` مورد #5.
 
@@ -405,10 +392,12 @@ Phase 2 کامل است. موارد زیر برای فازهای بعدی:
 
 **فاز A (موتور زمان و سنجش):**
 - پوشه‌ی جدید `shared/` (ESM، مستقل از فریمورک) = منبع یگانه‌ی حقیقت:
-  - `shared/log.js` — سازنده‌ها + پارسر لاگ (`parseLogLine`, `splitLogLines`, `findLogSectionRange`, `parseLogFromBody`). `server/lib/log.js` فقط re-export می‌کند؛ `client/src/lib/format.js` با alias `@shared` import می‌کند. **دیگر پارسر را در دو جا ننویس** (قرارداد ۹ حالا ساختاری تضمین شده).
-  - `shared/duration.js` — موتور جلسه/مدت تمرکز: `computeSessions` (sort زمانی + `countOpen`)، `totalFocusMs`, `attributeMsByDay`, `openSessionSince`, `formatClock`, `formatDurationMs`.
+  - `shared/log.js` — سازنده‌ها + پارسر لاگ. `server/lib/log.js` فقط re-export؛ client با `@shared`.
+  - `shared/duration.js` — موتور جلسه/مدت؛ `dayKey` را از `shared/date.js` re-export می‌کند.
+  - `shared/date.js` — `dayKey`, `dueDaysDiff` (سرور today + کلاینت format).
+  - `shared/slug.js` — `slugify`, `slugifyFolderName`.
   - `shared/focus.js` — `MAX_CURRENT_FOCUS = 4` + پیام فارسی سقف تمرکز.
-  - `shared/__tests__/` — تست با `node --test`. روت `package.json` اکنون `type: module` و اسکریپت `test`.
+  - `shared/__tests__/` + `server/__tests__/` — `npm test` در روت.
 - `server/lib/stats.js` + `GET /api/stats?days=|from=&to=` — آمار زمان بر روز/پروژه/برچسب/تسک + streak + context-switch + ساعت اوج + برآورد vs واقعی.
 - frontmatter افزایشی: `due_date`, `tags[]`, `estimate_minutes`, `completed_at` (خودکار هنگام done). `pickDisplayMeta` در `tree.js` این‌ها را حمل می‌کند.
 - Vite: alias `@shared` + `server.fs.allow: [repoRoot]`.

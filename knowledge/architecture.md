@@ -11,10 +11,10 @@ timestamp: 2026-07-04T00:00:00+04:00
 
 # Structure
 
-- Root package orchestrates server and client with `concurrently`; root is `type: module` and runs shared tests (`npm test` → `node --test shared/`).
-- `shared/` — framework-agnostic ESM used by BOTH server and client (single source of truth): `log.js` (log format + parser), `duration.js` (focus session/time engine), `focus.js` (`MAX_CURRENT_FOCUS`), `__tests__/`.
-- `server/` contains the Express app, routes, data helpers, tree builder, stats engine, trash cleanup, and backup logic.
-- `client/` contains the React/Vite UI, Zustand store, hooks, and UI components. Imports shared code via Vite alias `@shared` (+ `server.fs.allow` root).
+- Root package orchestrates server and client with `concurrently`; root is `type: module` and runs tests (`npm test` → `shared/**` + `server/**/*.test.js`).
+- `shared/` — framework-agnostic ESM used by BOTH server and client (single source of truth): `log.js`, `duration.js` (re-exports `dayKey` from `date.js`), `focus.js`, `date.js` (`dayKey`, `dueDaysDiff`), `slug.js`, `__tests__/`.
+- `server/` contains the Express app, routes, data helpers, tree builder (in-memory cache + `invalidateTreeCache` on mutation), stats engine (single scan with `includeBodies`), trash purge, and backup (`autoCommit` with optional scoped paths).
+- `client/` contains the React/Vite UI, Zustand store (shared tree + currents cache), hooks with fetch dedupe, lazy-loaded views, and UI components. Imports shared code via Vite alias `@shared`.
 - `data/` contains user Markdown files and has its own independent local git repository.
 
 # Server
@@ -32,7 +32,8 @@ timestamp: 2026-07-04T00:00:00+04:00
 - `clearItemLog` in `server/lib/files.js`; log helpers `replaceLogLineAt` / `clearLogSectionContent` in `shared/log.js`.
 - Status→`done` auto-sets `completed_at`; leaving `done` clears it (in `item.js` POST + `current.js`).
 - File operations use safe path resolution to prevent traversal.
-- `writeItem` must preserve append-only `## Log` on ordinary saves (client may replace individual lines via full body save).
+- `writeItem` must preserve append-only `## Log` on ordinary saves via `mergeBodyPreservingLog` + `findLogSectionRange` (not EOF regex). Client may replace individual lines via full body save.
+- Tree: `buildTree()` caches meta-only trees until `invalidateTreeCache()` (called from `autoCommit`). Stats uses `buildTree({ includeBodies: true })` once — no per-task `readItem`.
 
 # Client
 
@@ -46,7 +47,8 @@ timestamp: 2026-07-04T00:00:00+04:00
 - Jalali due date picker: vendor scripts under `client/public/vendor/persian-datepicker/` + `JalaliDatePicker`.
 - The app uses local API calls through the Vite proxy in development.
 - `DetailPanel` two-column from `lg`: metadata right, `LogTimeline` sticky left (~360px). Pencil edit on work/note/focus-stop cards; no raw log editor. Timeline is newest-first (sort by timestamp desc); «آخرین» badge on the top card; edit uses file-order `ev.index`.
-- Client store: `currents[]` (up to 4) + legacy `current` = first; `CurrentBanner` / Today hero list multiple focuses compactly.
+- Client store: `currents[]` (up to 4); tree cache (`tree`, `treeLoading`, `treeVersion`) shared across `useTree` consumers; `CurrentBanner` / Today list multiple focuses. Views lazy-loaded from `App.jsx`.
+- `useNow(1000)` shares one interval across LiveClock/Pomodoro subscribers.
 
 # Data Contract
 
